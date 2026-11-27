@@ -391,9 +391,7 @@ window.__S_SHARED = {
                 left: 2.75rem;
             }
 
-            .__S-more-button {
-                left: 8.75rem;
-            }
+            .__S-more-button { }
 
             .__S-dim-hits-button,
             .__S-more-button {

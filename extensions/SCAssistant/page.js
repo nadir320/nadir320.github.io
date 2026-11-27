@@ -710,7 +710,8 @@
                         .getAttribute("href")
                         .split("/")
                         .pop(), [
-                            "__S-more-button"
+                            "__S-more-button",
+                            "right-2"
                         ],
                         __S_SHARED.icons.more,
                         "More",
@@ -718,6 +719,18 @@
                             const bot = _state.searchResults[b.dataset.botId];
 
                             showActions(b, [{
+                                action: a => {
+                                    const link = document.createElement("a");
+
+                                    link.setAttribute("href", new URL(a.bot.avatar_url,
+                                        __S_SHARED.avatarBaseUrl));
+                                    link.setAttribute("target", "_blank");
+                                    link.click();
+                                },
+                                bot,
+                                icon: __S_SHARED.icons.downloadImage,
+                                text: `View avatar (${bot.avatar_url.split("?")[0].split(".").pop().toLowerCase()})`
+                            }, {
                                 action: a => { showToast(`${a.bot.name} (TODO)`); },
                                 bot,
                                 icon: __S_SHARED.icons.clock,
