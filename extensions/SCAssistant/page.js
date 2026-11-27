@@ -2168,8 +2168,10 @@
                                                     newButton.dataset["botId"] = botId;
                                                     newButton.classList.add("__S-button");
                                                     newButton.classList.add("__S-bot-button");
-                                                    if (className && className.length) {
-                                                        newButton.classList.add(className);
+                                                    if (className) {
+                                                        Array.from(className).forEach(name => {
+                                                            newButton.classList.add(name);
+                                                        });
                                                     }
                                                     if (icon && icon.length) {
                                                         newButton.innerHTML = icon;
@@ -2217,14 +2219,17 @@
                                                         });
                                                 };
 
-                                                createBotButton("__S-read-later",
+                                                createBotButton([
+                                                        "__S-read-later",
+                                                        "__S-read-later-button"
+                                                    ],
                                                     __S_SHARED.icons.clock,
                                                     "Later",
                                                     toggleReadLater);
                                                 refreshReadLater();
 
-                                                createDownloadButton("Export (JSON)", __S_SHARED.icons.download);
-                                                createDownloadButton("Export (PNG)", __S_SHARED.icons.downloadImage, true);
+                                                createDownloadButton("Export JSON", __S_SHARED.icons.download);
+                                                createDownloadButton("Export PNG", __S_SHARED.icons.downloadImage, true);
                                             }
                                         }
                                         if (detailsContainer) {

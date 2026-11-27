@@ -447,7 +447,7 @@ window.__S_SHARED = {
                 }
             }
 
-            .flex-shrink-0.py-0.w-full.__S-background .mb-lg.bg-transparent {
+            .__S-background .mb-lg.bg-transparent {
                 opacity: 0.75;
             }
         `,
