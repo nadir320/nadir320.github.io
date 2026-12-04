@@ -3,12 +3,15 @@
 import { CharacterCardPNG } from "./character-card-png.js";
 import { OffscreenWorkerClient } from "./offscreen-worker-client.js";
 import * as defaults from "./defaults.js";
+import "./shared.js";
 
 const _offscreenWorkerClient = new OffscreenWorkerClient("offscreen.html");
 
 chrome.runtime.onInstalled.addListener(async details => {
     const options = await chrome.storage.local.get(),
-        values = {};
+        values = {
+            avatarBaseUrl: defaults.AVATAR_BASE_URL
+        };
 
     if (options.applyFilter === undefined) {
         values.applyFilter = defaults.APPLY_FILTER;
@@ -92,6 +95,9 @@ chrome.runtime.onMessage.addListener(async (message, sender) => {
         case "GET_OPTIONS":
             await sendOptionsChanged(sender.tab.id);
             break;
+        case "READ_LATER_CHANGED":
+            await broadcast(message);
+            break;
         case "SHOW_OPTIONS":
             await chrome.storage.session.set({ "options_theme": message.theme });
             chrome.runtime.openOptionsPage();
@@ -99,13 +105,9 @@ chrome.runtime.onMessage.addListener(async (message, sender) => {
     }
 });
 
-chrome.storage.onChanged.addListener((changes, area) => {
+chrome.storage.onChanged.addListener(async (changes, area) => {
     if (area === "local") {
-        chrome.tabs.query({}, async tabs => {
-            for (const tab of tabs) {
-                await sendOptionsChanged(tab.id);
-            }
-        });
+        await broadcast(sendOptionsChanged);
     }
 });
 
@@ -142,9 +144,20 @@ chrome.webNavigation.onHistoryStateUpdated.addListener(async ({ tabId, frameId, 
     });
 });
 
-const isSupportedUrl = url => url?.startsWith("https://pixelchat.ai/") ||
-    url?.startsWith("https://spicychat.ai/") ||
-    url?.startsWith("https://localhost/");
+const broadcast = async message => {
+    const tabs = await chrome.tabs.query({});
+
+    for (const tab of tabs) {
+        if (typeof message === "function") {
+            await message(tab.id);
+        } else {
+            await chrome.tabs.sendMessage(tab.id, {
+                source: "__S-S",
+                ...message
+            }).catch(() => {});
+        }
+    }
+};
 
 const createCharacterPNG = async (sender, message) => {
     try {
@@ -165,6 +178,34 @@ const createCharacterPNG = async (sender, message) => {
             error: e.message
         });
     }
+};
+
+const isSupportedUrl = url => {
+    const current = new URL(url.toLowerCase()),
+        permissions = chrome.runtime.getManifest().host_permissions || [];
+
+    return permissions.some(pattern => {
+        if (pattern === "<all_urls>")
+            return true;
+
+        const [scheme, host] = pattern.toLowerCase().split("://"),
+            hostName = host.split("/")[0];
+
+        if (scheme !== "*" && scheme + ":" !== current.protocol) {
+            return false;
+        }
+
+        if (hostName === "*") {
+            return true;
+        }
+
+        if (hostName.startsWith("*.")) {
+            return current.hostname === hostName.slice(2) ||
+                current.hostname.endsWith("." + hostName.slice(2));
+        }
+
+        return current.hostname === hostName;
+    });
 };
 
 const makeStaticPNG = async (sender, message) => {
@@ -217,11 +258,12 @@ const makeStaticPNG = async (sender, message) => {
 };
 
 const sendOptionsChanged = async (tabId) => {
-    chrome.tabs.sendMessage(tabId, {
+    await chrome.tabs.sendMessage(tabId, {
         source: "__S-S",
         type: "OPTIONS_CHANGED",
         options: await chrome.storage.local.get()
     }).catch(() => {});
 };
 
-const updateAction = async (tabId, url) => await chrome.action[(isSupportedUrl(url) || true) ? "enable" : "disable"](tabId);
+const updateAction = async (tabId, url) =>
+    await chrome.action[(isSupportedUrl(url) || true) ? "enable" : "disable"](tabId);

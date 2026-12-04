@@ -36,7 +36,11 @@ window.addEventListener("DOMContentLoaded", async () => {
             currentWindow: true
         });
 
-        const homeUrl = __S_SHARED.baseUrls.filter(baseUrl => tab.url.includes(baseUrl)).pop();
+        const baseUrls = (chrome.runtime.getManifest().host_permissions || []).map(url => {
+                const u = new URL(url.toLowerCase());
+                
+                return `${u.protocol}//${u.hostname}`;
+            }), homeUrl = baseUrls.filter(baseUrl => tab.url.includes(baseUrl)).pop();
 
         const homeButton = document.getElementById("home"),
             optionsButton = document.getElementById("options");
@@ -64,7 +68,7 @@ window.addEventListener("DOMContentLoaded", async () => {
             } else {
                 let first = true;
 
-                for (const baseUrl of __S_SHARED.baseUrls) {
+                for (const baseUrl of baseUrls) {
                     let button = homeButton;
 
                     if (first) {

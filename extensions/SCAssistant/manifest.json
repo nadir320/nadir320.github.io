@@ -12,8 +12,7 @@
         {
             "matches": [
                 "https://spicychat.ai/*",
-                "https://pixelchat.ai/*",
-                "https://localhost/*"
+                "https://pixelchat.ai/*"
             ],
             "js": [
                 "content.js"
@@ -23,8 +22,7 @@
         {
             "matches": [
                 "https://spicychat.ai/*",
-                "https://pixelchat.ai/*",
-                "https://localhost/*"
+                "https://pixelchat.ai/*"
             ],
             "js": [
                 "shared.js",
@@ -38,8 +36,7 @@
     "description": "SpicyChat.ai Assistant",
     "host_permissions": [
         "https://spicychat.ai/*",
-        "https://pixelchat.ai/*",
-        "https://localhost/*"
+        "https://pixelchat.ai/*"
     ],
     "icons": {
         "128": "logo128.png"
@@ -60,5 +57,5 @@
         "scripting",
         "offscreen"
     ],
-    "version": "1.0.26"
+    "version": "1.0.27"
 }

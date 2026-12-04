@@ -1,16 +1,15 @@
 ﻿"use strict";
 
 /*
-    - page selector
     - more about characters
     - manage stored chats (__S_chats)
 */
 
 (() => {
-    if (globalThis.__S_PAGE_LOADED__)
+    if (window.__S_PAGE_LOADED__)
         return;
 
-    globalThis.__S_PAGE_LOADED__ = true;
+    window.__S_PAGE_LOADED__ = true;
 
     const CMD_START = "/cmd",
         CMD_END = "--/",
@@ -130,339 +129,337 @@
 
     initState();
 
-    if (__S_SHARED.baseUrls.some(baseUrl => window.location.href.startsWith(baseUrl))) {
-        (() => {
-            const originalOpen = XMLHttpRequest.prototype.open,
-                originalSend = XMLHttpRequest.prototype.send,
-                /* originalResponse = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, "response"), */
-                originalResponseText = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, "responseText");
+    (() => {
+        const originalOpen = XMLHttpRequest.prototype.open,
+            originalSend = XMLHttpRequest.prototype.send,
+            /* originalResponse = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, "response"), */
+            originalResponseText = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, "responseText");
 
-            Object.defineProperty(XMLHttpRequest.prototype, "responseText", {
-                configurable: originalResponseText.configurable,
-                enumerable: originalResponseText.enumerable,
+        Object.defineProperty(XMLHttpRequest.prototype, "responseText", {
+            configurable: originalResponseText.configurable,
+            enumerable: originalResponseText.enumerable,
 
-                get: function () {
-                    let responseText = originalResponseText.get.call(this);
+            get: function () {
+                let responseText = originalResponseText.get.call(this);
 
-                    if (this.status === 200) {
-                        if (this.__url.includes("/multi_search")) {
-                            if (__S_SHARED.isCharacterList()) {
-                                /* let hasFilter = false;
+                if (this.status === 200) {
+                    if (this.__url.includes("/multi_search")) {
+                        if (__S_SHARED.isCharacterList()) {
+                            /* let hasFilter = false;
 
-                                if (this.__body && this.__body.length) {
-                                    try {
-                                        const filter = JSON.parse(this.__body).searches.pop().q;
+                            if (this.__body && this.__body.length) {
+                                try {
+                                    const filter = JSON.parse(this.__body).searches.pop().q;
 
-                                        hasFilter = filter && filter.length && filter !== "*";
-                                    } catch {}
-                                }
-                                if (!hasFilter) { */
-                                    return handleMultiSearchResponseText(responseText);
-                                /* } */
+                                    hasFilter = filter && filter.length && filter !== "*";
+                                } catch {}
                             }
-                        } else if (this.__url.includes("/messages")) {
-                            if (_state.enableMemories && !_options.showSentCommands) {
-                                const conversation = JSON.parse(responseText);
+                            if (!hasFilter) { */
+                                return handleMultiSearchResponseText(responseText);
+                            /* } */
+                        }
+                    } else if (this.__url.includes("/messages")) {
+                        if (_state.enableMemories && !_options.showSentCommands) {
+                            const conversation = JSON.parse(responseText);
 
-                                if (conversation.messages && conversation.messages.length) {
-                                    let changed = false;
+                            if (conversation.messages && conversation.messages.length) {
+                                let changed = false;
 
-                                    conversation.messages.forEach(message => {
-                                        const originalContent = message.content;
+                                conversation.messages.forEach(message => {
+                                    const originalContent = message.content;
 
-                                        if (message.role === "user") {
-                                            message.content = message.content
-                                                .split("\n")
-                                                .filter(line => line.length === 0 ||
-                                                    (!__regExp_OOC.test(line) &&
-                                                    !__regExp_CMD.test(line)))
-                                                .join("\n")
-                                                .trim();
-                                        }
-                                        if (message.content !== originalContent) {
-                                            message.originalContent = originalContent;
-                                            changed = true;
-                                        }
-                                    });
-                                    if (changed) {
-                                        responseText = JSON.stringify(conversation);
+                                    if (message.role === "user") {
+                                        message.content = message.content
+                                            .split("\n")
+                                            .filter(line => line.length === 0 ||
+                                                (!__regExp_OOC.test(line) &&
+                                                !__regExp_CMD.test(line)))
+                                            .join("\n")
+                                            .trim();
                                     }
-                                }
-                            }
-                        }
-                    }
-                    return responseText;
-                }
-            });
-
-            /* Object.defineProperty(XMLHttpRequest.prototype, "response", {
-                get: function () {
-                    const response = originalResponse.get.call(this);
-
-                    if (this.status === 200) {
-                        if (this.__url.includes("/multi_search")) {
-                            if (__S_SHARED.isCharacterList()) {
-                                if (typeof response === "string") {
-                                    return handleMultiSearchResponseText(response);
-                                }
-                            }
-                        }
-                    }
-                    return response;
-                }
-            }); */
-
-            XMLHttpRequest.prototype.open = function(method, url, ...args) {
-                this.__date = new Date().getTime();
-                this.__method = method;
-                this.__url = String(url);
-
-                return originalOpen.call(this, method, url, ...args);
-            };
-
-            XMLHttpRequest.prototype.send = function(body) {
-                this.__body = body;
-
-                this.addEventListener("load", function() {
-                    if (this.status === 200) {
-                        /* console.log(this.__method, this.__url, this.status, this.response); */
-                        if (this.__url.includes("/conversations")) {
-                            if (this.__method === "DELETE") {
-                                const ids = JSON.parse(this.__body).ids;
-
-                                ids.forEach(id => _state.messages.splice(_state.messages.findIndex(m => m.id === id), 1));
-                            } else {
-                                const conversations = JSON.parse(this.responseText);
-
-                                conversations.forEach(c => {
-                                    if (c && !c.character) {
-                                        c.character = _state.searchResults[c.character_id];
+                                    if (message.content !== originalContent) {
+                                        message.originalContent = originalContent;
+                                        changed = true;
                                     }
                                 });
-                                _state.conversations.push(...conversations);
-                            }
-                        } else if (this.__url.includes("/messages")) {
-                            const conversationOrMessage = JSON.parse(this.responseText);
-
-                            if (conversationOrMessage.messages) {
-                                if (_state.conversation && _state.conversation.conversation_id && _state.conversation.conversation_id[0] === "-") {
-                                    updateChats(_state.conversation.conversation_id, conversationOrMessage.conversation_id);
-                                }
-                                Object.assign(_state.conversation, conversationOrMessage);
-                                delete _state.conversation.messages;
-                                _state.messages.push(...conversationOrMessage.messages);
-                            } else if (this.__method === "PATCH") {
-                                _state.messages[_state.messages.findIndex(m => m.id === conversationOrMessage.id)] = conversationOrMessage;
-                            } else {
-                                console.warn("Unknown call to /messages");
-                            }
-                        } else if (this.__url.includes("/chat")) {
-                            const message = JSON.parse(this.responseText);
-
-                            if (message && message.message) {
-                                if (message.message.prev_id &&
-                                    !_state.messages.some(m => m.id === message.message.prev_id)) {
-
-                                    const currentMessage = JSON.parse(this.__body);
-
-                                    _state.messages.push({
-                                        conversation_id: currentMessage.conversation_id,
-                                        character_id: currentMessage.character_id,
-                                        content: currentMessage.message,
-                                        createdAt: this.__date,
-                                        id: message.message.prev_id,
-                                        role: "user"
-                                    });
-                                }
-                                if (message.message.createdAt) {
-                                    _state.messages.push(message.message);
-                                }
-                            }
-                        } else if (this.__url.includes("/multi_search")) {
-                            [...JSON.parse(this.responseText).results].map(r => r.hits.map(h => h.document)).flat()
-                                .forEach(e => ensureResult(e));
-                        } else if (this.__url.includes("/characters")) {
-                            const c = JSON.parse(this.response);
-
-                            ensureResult({
-                                ...c,
-                                character_id: c.id
-                            });
-                        }
-                    }
-                });
-
-                if (this.__url === __S_SHARED.chatUrl &&
-                    this.__method === "POST") {
-
-                    const currentBody = JSON.parse(this.__body);
-
-                    if (currentBody.message) {
-                        const originalMessage = currentBody.message;
-
-                        let newMessage = originalMessage;
-
-                        if (_state.enableMemories &&
-                            _state.memories.length) {
-
-                            try {
-                                const activeMemories = _state.memories.filter(e => e.active),
-                                    { ooc, cmd } = activeMemories.reduce((values, value) => {
-                                        (value.role ? values.ooc : values.cmd).push(value);
-                                        return values;
-                                    }, { ooc: [], cmd: [] });
-
-                                if (ooc.length || cmd.length) {
-                                    const lastMessages = getCurrentChatMessages()
-                                       .filter(m => m.role === "user");
-
-                                    /* alert(`${lastMessages.slice(0, 5).map(m => `${(m.originalContent || m.content).substr(0, 40)}`).join("\n")}
-                                        \n\n${[...document.querySelectorAll("[data-chat-bubble-side=user]")].reverse().slice(1, 6)
-                                            .map(x => x.querySelector("em").innerText.substr(0, 40)).join("\n")}`); */
-
-                                    const toAppend = [],
-                                        checkAndAppend = values => {
-                                            if (values && values.length) {
-
-                                                values.forEach(value => {
-                                                    const i = lastMessages.findIndex(message =>
-                                                        (message.originalContent || message.content)
-                                                            .split("\n")
-                                                            .some(l => l === value));
-
-                                                    if (i < 0 || i >= _options.memoriesInterval - 1) {
-                                                        toAppend.push(value);
-                                                    }
-                                                });
-                                            }
-                                        };
-
-                                    checkAndAppend(ooc.map(command => `[${OOC_START} - ${command.role ? `{{${command.role === "bot" ?
-                                        "char" : "user"}}} said: ${command.content}` : command.content}. ${OOC_END}.]`));
-
-                                    checkAndAppend(cmd.map(command => `${CMD_START} ${command.content} ${CMD_END}`));
-
-                                    if (toAppend.length) {
-                                        currentBody.message += [undefined, undefined, ...toAppend].join("\n");
-                                        newMessage = JSON.stringify(currentBody);
-                                        if (_options.showSentCommands) {
-                                            showToast(`Reminder sent (${toAppend.length.toLocaleString()} memories)`);
-                                        }
-                                    }
-                                }
-                            } catch (e) {
-                                console.error(e.message);
-                                showToast(e.message);
-                                newMessage = originalMessage;
-                            }
-                        }
-                        if (newMessage !== originalMessage) {
-                            this.__body = newMessage;
-                        }
-                    }
-                } else if (this.__url.includes("/messages/") &&
-                    this.__method === "PATCH") {
-
-                    const messageId = this.__url.split("/").pop(),
-                        message = _state.messages.find(m => m.id === messageId);
-
-                    if (message) {
-                        const messageContent = message.originalContent || message.Content;
-
-                        if (messageContent) {
-                            const currentBody = JSON.parse(this.__body),
-                                currentLines = currentBody.content.split("\n"),
-                                characterName = _state.searchResults[message.character_id || Object.keys(_state.searchResults)[0]].name,
-                                userName = _state.conversation.userPersona.name;
-
-                            const toAppend = message.content
-                                .split("\n")
-                                .filter(line => {
-                                    if (line.length) {
-                                        line = line
-                                            .replace(__regExp_Char, characterName)
-                                            .replace(__regExp_User, userName);
-
-                                        return (__regExp_OOC.test(line) ||
-                                                __regExp_CMD.test(line)) &&
-                                            !currentLines.includes(line);
-                                    }
-                                });
-
-                            if (toAppend.length) {
-                                currentBody.content += [undefined, undefined, ...toAppend].join("\n");
-                                this.__body == JSON.stringify(currentBody);
-                                if (_options.showSentCommands) {
-                                    showToast(`${toAppend.length} memories restored`);
+                                if (changed) {
+                                    responseText = JSON.stringify(conversation);
                                 }
                             }
                         }
                     }
                 }
-                return originalSend.call(this, this.__body);
-            };
-        })();
+                return responseText;
+            }
+        });
 
-        (() => {
-            const originalFetch = window.fetch;
+        /* Object.defineProperty(XMLHttpRequest.prototype, "response", {
+            get: function () {
+                const response = originalResponse.get.call(this);
 
-            window.fetch = async function (input, init) {
-                const response = await originalFetch.apply(this, arguments);
-
-                const url = input instanceof Request
-                    ? input.url
-                    : String(input);
-
-                if (url.includes("/recomms")) {
-                    try {
-                        const clone = response.clone();
-
-                        const data = await clone.json();
-
-                        data.recomms.forEach(r => ensureResult({
-                            ...ensureCharacterDate(r.values),
-                            character_id: r.id
-                        }));
-
-                        if (window.location.pathname === "/") {
-                            const hasFilter = getFilterInputs().filter(input => input.value).length;
-
-                            if (!hasFilter) {
-                                const entries = getReadLaterEntries();
-
-                                if (entries && entries.length) {
-                                    entries.reverse();
-                                    entries.forEach(e => {
-                                        ensureResult(e);
-
-                                        /* const index = data.recomms.findIndex(r => r.character_id === e.character_id);
-
-                                        if (index >= 0) {
-                                            const existing = data.recomms[index];
-
-                                            data.recomms.splice(index, 1);
-                                            data.recomms.unshift(existing);
-                                        } else {
-                                            const f = structuredClone(e);
-
-                                            delete f.character_id;
-                                            data.recomms.unshift({ id: e.character_id, values: f });
-                                        } */
-                                    });
-
-                                    return new Response(JSON.stringify(data), response);
-                                }
+                if (this.status === 200) {
+                    if (this.__url.includes("/multi_search")) {
+                        if (__S_SHARED.isCharacterList()) {
+                            if (typeof response === "string") {
+                                return handleMultiSearchResponseText(response);
                             }
                         }
-                    }
-                    catch (e) {
-                        console.error(e);
                     }
                 }
                 return response;
-            };
-        })();
-    }
+            }
+        }); */
+
+        XMLHttpRequest.prototype.open = function(method, url, ...args) {
+            this.__date = new Date().getTime();
+            this.__method = method;
+            this.__url = String(url);
+
+            return originalOpen.call(this, method, url, ...args);
+        };
+
+        XMLHttpRequest.prototype.send = function(body) {
+            this.__body = body;
+
+            this.addEventListener("load", function() {
+                if (this.status === 200) {
+                    /* console.log(this.__method, this.__url, this.status, this.response); */
+                    if (this.__url.includes("/conversations")) {
+                        if (this.__method === "DELETE") {
+                            const ids = JSON.parse(this.__body).ids;
+
+                            ids.forEach(id => _state.messages.splice(_state.messages.findIndex(m => m.id === id), 1));
+                        } else {
+                            const conversations = JSON.parse(this.responseText);
+
+                            conversations.forEach(c => {
+                                if (c && !c.character) {
+                                    c.character = _state.searchResults[c.character_id];
+                                }
+                            });
+                            _state.conversations.push(...conversations);
+                        }
+                    } else if (this.__url.includes("/messages")) {
+                        const conversationOrMessage = JSON.parse(this.responseText);
+
+                        if (conversationOrMessage.messages) {
+                            if (_state.conversation && _state.conversation.conversation_id && _state.conversation.conversation_id[0] === "-") {
+                                updateChats(_state.conversation.conversation_id, conversationOrMessage.conversation_id);
+                            }
+                            Object.assign(_state.conversation, conversationOrMessage);
+                            delete _state.conversation.messages;
+                            _state.messages.push(...conversationOrMessage.messages);
+                        } else if (this.__method === "PATCH") {
+                            _state.messages[_state.messages.findIndex(m => m.id === conversationOrMessage.id)] = conversationOrMessage;
+                        } else {
+                            console.warn("Unknown call to /messages");
+                        }
+                    } else if (this.__url.includes("/chat")) {
+                        const message = JSON.parse(this.responseText);
+
+                        if (message && message.message) {
+                            if (message.message.prev_id &&
+                                !_state.messages.some(m => m.id === message.message.prev_id)) {
+
+                                const currentMessage = JSON.parse(this.__body);
+
+                                _state.messages.push({
+                                    conversation_id: currentMessage.conversation_id,
+                                    character_id: currentMessage.character_id,
+                                    content: currentMessage.message,
+                                    createdAt: this.__date,
+                                    id: message.message.prev_id,
+                                    role: "user"
+                                });
+                            }
+                            if (message.message.createdAt) {
+                                _state.messages.push(message.message);
+                            }
+                        }
+                    } else if (this.__url.includes("/multi_search")) {
+                        [...JSON.parse(this.responseText).results].map(r => r.hits.map(h => h.document)).flat()
+                            .forEach(e => ensureResult(e));
+                    } else if (this.__url.includes("/characters")) {
+                        const c = JSON.parse(this.response);
+
+                        ensureResult({
+                            ...c,
+                            character_id: c.id
+                        });
+                    }
+                }
+            });
+
+            if (this.__url.endsWith("/chat") &&
+                this.__method === "POST") {
+
+                const currentBody = JSON.parse(this.__body);
+
+                if (currentBody.message) {
+                    const originalMessage = currentBody.message;
+
+                    let newMessage = originalMessage;
+
+                    if (_state.enableMemories &&
+                        _state.memories.length) {
+
+                        try {
+                            const activeMemories = _state.memories.filter(e => e.active),
+                                { ooc, cmd } = activeMemories.reduce((values, value) => {
+                                    (value.role ? values.ooc : values.cmd).push(value);
+                                    return values;
+                                }, { ooc: [], cmd: [] });
+
+                            if (ooc.length || cmd.length) {
+                                const lastMessages = getCurrentChatMessages()
+                                   .filter(m => m.role === "user");
+
+                                /* alert(`${lastMessages.slice(0, 5).map(m => `${(m.originalContent || m.content).substr(0, 40)}`).join("\n")}
+                                    \n\n${[...document.querySelectorAll("[data-chat-bubble-side=user]")].reverse().slice(1, 6)
+                                        .map(x => x.querySelector("em").innerText.substr(0, 40)).join("\n")}`); */
+
+                                const toAppend = [],
+                                    checkAndAppend = values => {
+                                        if (values && values.length) {
+
+                                            values.forEach(value => {
+                                                const i = lastMessages.findIndex(message =>
+                                                    (message.originalContent || message.content)
+                                                        .split("\n")
+                                                        .some(l => l === value));
+
+                                                if (i < 0 || i >= _options.memoriesInterval - 1) {
+                                                    toAppend.push(value);
+                                                }
+                                            });
+                                        }
+                                    };
+
+                                checkAndAppend(ooc.map(command => `[${OOC_START} - ${command.role ? `{{${command.role === "bot" ?
+                                    "char" : "user"}}} said: ${command.content}` : command.content}. ${OOC_END}.]`));
+
+                                checkAndAppend(cmd.map(command => `${CMD_START} ${command.content} ${CMD_END}`));
+
+                                if (toAppend.length) {
+                                    currentBody.message += [undefined, undefined, ...toAppend].join("\n");
+                                    newMessage = JSON.stringify(currentBody);
+                                    if (_options.showSentCommands) {
+                                        showToast(`Reminder sent (${toAppend.length.toLocaleString()} memories)`);
+                                    }
+                                }
+                            }
+                        } catch (e) {
+                            console.error(e.message);
+                            showToast(e.message);
+                            newMessage = originalMessage;
+                        }
+                    }
+                    if (newMessage !== originalMessage) {
+                        this.__body = newMessage;
+                    }
+                }
+            } else if (this.__url.includes("/messages/") &&
+                this.__method === "PATCH") {
+
+                const messageId = this.__url.split("/").pop(),
+                    message = _state.messages.find(m => m.id === messageId);
+
+                if (message) {
+                    const messageContent = message.originalContent || message.Content;
+
+                    if (messageContent) {
+                        const currentBody = JSON.parse(this.__body),
+                            currentLines = currentBody.content.split("\n"),
+                            characterName = _state.searchResults[message.character_id || Object.keys(_state.searchResults)[0]].name,
+                            userName = _state.conversation.userPersona.name;
+
+                        const toAppend = message.content
+                            .split("\n")
+                            .filter(line => {
+                                if (line.length) {
+                                    line = line
+                                        .replace(__regExp_Char, characterName)
+                                        .replace(__regExp_User, userName);
+
+                                    return (__regExp_OOC.test(line) ||
+                                            __regExp_CMD.test(line)) &&
+                                        !currentLines.includes(line);
+                                }
+                            });
+
+                        if (toAppend.length) {
+                            currentBody.content += [undefined, undefined, ...toAppend].join("\n");
+                            this.__body == JSON.stringify(currentBody);
+                            if (_options.showSentCommands) {
+                                showToast(`${toAppend.length} memories restored`);
+                            }
+                        }
+                    }
+                }
+            }
+            return originalSend.call(this, this.__body);
+        };
+    })();
+
+    (() => {
+        const originalFetch = window.fetch;
+
+        window.fetch = async function (input, init) {
+            const response = await originalFetch.apply(this, arguments);
+
+            const url = input instanceof Request
+                ? input.url
+                : String(input);
+
+            if (url.includes("/recomms")) {
+                try {
+                    const clone = response.clone();
+
+                    const data = await clone.json();
+
+                    data.recomms.forEach(r => ensureResult({
+                        ...ensureCharacterDate(r.values),
+                        character_id: r.id
+                    }));
+
+                    if (window.location.pathname === "/") {
+                        const hasFilter = getFilterInputs().filter(input => input.value).length;
+
+                        if (!hasFilter) {
+                            const entries = getReadLaterEntries();
+
+                            if (entries && entries.length) {
+                                entries.reverse();
+                                entries.forEach(e => {
+                                    ensureResult(e);
+
+                                    /* const index = data.recomms.findIndex(r => r.character_id === e.character_id);
+
+                                    if (index >= 0) {
+                                        const existing = data.recomms[index];
+
+                                        data.recomms.splice(index, 1);
+                                        data.recomms.unshift(existing);
+                                    } else {
+                                        const f = structuredClone(e);
+
+                                        delete f.character_id;
+                                        data.recomms.unshift({ id: e.character_id, values: f });
+                                    } */
+                                });
+
+                                return new Response(JSON.stringify(data), response);
+                            }
+                        }
+                    }
+                }
+                catch (e) {
+                    console.error(e);
+                }
+            }
+            return response;
+        };
+    })();
 
     const addToReadLater = botId => {
         const data = window.localStorage.getItem("__S_read_later"),
@@ -474,7 +471,7 @@
             if (bot) {
                 map.set(botId, bot);
                 window.localStorage.setItem("__S_read_later", JSON.stringify([...map]));
-                refreshReadLater();
+                sendMessage("READ_LATER_CHANGED");
             } else {
                 showToast("Not found");
             }
@@ -505,9 +502,9 @@
                 };
 
                 if (bot && _options.backgroundAvatar) {
-                    const avatarURL = new URL(bot.avatar_url, __S_SHARED.avatarBaseUrl);
+                    const avatarURL = new URL(bot.avatar_url, _options.avatarBaseUrl);
 
-                    let image = avatarURL.toString();
+                    let image = avatarURL.href;
 
                     if (_options.backgroundAvatarStatic) {
                         try {
@@ -749,8 +746,7 @@
                                 action: a => {
                                     const link = document.createElement("a");
 
-                                    link.setAttribute("href", new URL(a.bot.avatar_url,
-                                        __S_SHARED.avatarBaseUrl));
+                                    link.setAttribute("href", new URL(a.bot.avatar_url, _options.avatarBaseUrl));
                                     link.setAttribute("target", "_blank");
                                     link.click();
                                 },
@@ -1417,6 +1413,51 @@
         return span && span.closest("button");
     };
 
+    const getPaginationActions = () => {
+        const createURL = page => {
+            const params = new URLSearchParams(window.location.search);
+
+            const prefix = [...params.keys()].find(k => k.includes("[refinementList]"))
+                .split("[refinementList]")[0];
+
+            params.set(`${prefix}[page]`, page);
+
+            return `${window.location.pathname}?${params.toString()}`;
+        };
+
+        const actions = [],
+            page = parseInt(_state.searchResults.page),
+            pages = Math.ceil(parseInt(_state.searchResults.found) / 48);
+
+        if (!isNaN(page) && !isNaN(pages) && pages > 10) {
+            showToast(`Page ${page.toLocaleString()} of ${pages.toLocaleString()}`);
+
+            const done = new Set();
+
+            const createAction = (page, text) => {
+                if (!done.has(page)) {
+                    actions.push({
+                        action: () => location.href = createURL(page),
+                        icon: __S_SHARED.icons.pages,
+                        page,
+                        text: text || `Page ${page.toLocaleString()}`
+                    });
+                    done.add(page);
+                }
+            };
+
+            if (page > 1) createAction(1, "First page");
+            for (let i = 1, l = Math.log(pages, 10); i < l; i++) {
+                const n = Math.pow(10, i);
+
+                if (page > n) createAction(page - n);
+                if (page < pages - n) createAction(page + n);
+            }
+            createAction(pages, `Last page (${pages.toLocaleString()})`);
+        }
+        return actions.sort((a, b) => a.page > b.page ? 1 : a.page < b.page ? -1 : 0);
+    };
+
     const getReadLaterEntries = () => {
         const storageData = window.localStorage.getItem("__S_read_later"),
             entries = storageData && storageData.length && JSON.parse(storageData);
@@ -1432,12 +1473,16 @@
         "light";
 
     const handleMultiSearchResponseText = (responseText, isResponseText) => {
+        const r = JSON.parse(responseText),
+            result = r.results[0];
+
+        _state.searchResults.found = result.found;
+        _state.searchResults.out_of = result.out_of;
+        _state.searchResults.page = result.page;
+
         const entries = getReadLaterEntries();
 
         if (entries && entries.length) {
-            const r = JSON.parse(responseText),
-                result = r.results[0];
-
             entries.reverse();
             entries.forEach(e => {
                 ensureResult(e);
@@ -1736,7 +1781,7 @@
                 } else {
                     window.localStorage.removeItem("__S_read_later");
                 }
-                refreshReadLater();
+                sendMessage("READ_LATER_CHANGED");
             }
         }
     };
@@ -1884,7 +1929,12 @@
             }
             button.addEventListener("click", () => {
                 if (action.action) {
-                    action.action.call(action, action);
+                    try {
+                        action.action.call(action, action);
+                    } catch (e) {
+                        console.err(e.message);
+                        showToast(e.message);
+                    }
                 }
                 popup.closePopup();
             });
@@ -2116,308 +2166,299 @@
                 return button;
             };
 
-            if (__S_SHARED.baseUrls.some(baseUrl => window.location.href.startsWith(baseUrl))) {
-                let renderPending = false;
+            let renderPending = false;
 
-                const observer = new MutationObserver(mutations => {
-                    const isCharacterList = __S_SHARED.isCharacterList(),
-                        isChatList = __S_SHARED.isChatList(),
-                        isBotPage = __S_SHARED.isBotPage(),
-                        isChatPage = __S_SHARED.isChatPage();
+            const observer = new MutationObserver(mutations => {
+                const isCharacterList = __S_SHARED.isCharacterList(),
+                    isChatList = __S_SHARED.isChatList(),
+                    isBotPage = __S_SHARED.isBotPage(),
+                    isChatPage = __S_SHARED.isChatPage();
 
-                    if (isCharacterList || isChatList || isBotPage || isChatPage) {
-                        if (!renderPending) {
-                            renderPending = true;
+                if (isCharacterList || isChatList || isBotPage || isChatPage) {
+                    if (!renderPending) {
+                        renderPending = true;
 
-                            const container = isCharacterList ?
-                                document.querySelector(".flex.flex-col.grow>.grid") :
-                                isChatList ?
-                                    getChatsContainer() :
-                                    isBotPage ?
-                                        getBotContainer() :
-                                        isChatPage ?
-                                            getChatContainer() :
-                                            undefined;
+                        const container = isCharacterList ?
+                            document.querySelector(".flex.flex-col.grow>.grid") :
+                            isChatList ?
+                                getChatsContainer() :
+                                isBotPage ?
+                                    getBotContainer() :
+                                    isChatPage ?
+                                        getChatContainer() :
+                                        undefined;
 
-                            if (container) {
-                                /* if (initRoute) {
-                                    initRoute = false; */
+                        if (container) {
+                            /* if (initRoute) {
+                                initRoute = false; */
 
-                                    if (isCharacterList) {
-                                        getFilterInputs().forEach(input => {
-                                            if (!input.dataset["__S_done"]) {
-                                                input.dataset["__S_done"] = true;
+                                if (isCharacterList) {
+                                    getFilterInputs().forEach(input => {
+                                        if (!input.dataset["__S_done"]) {
+                                            input.dataset["__S_done"] = true;
 
-                                                const parent = input.closest(".grow");
+                                            const parent = input.closest(".grow");
 
-                                                parent.appendChild(createButton("__S-actions", __S_SHARED.icons.more,
-                                                    (e, button) => showActions(button, [{
-                                                        action: setCustomFilter,
-                                                        icon: __S_SHARED.icons.filter,
-                                                        text: "Set custom filter"
-                                                    }, {
-                                                        action: showOptions,
-                                                        icon: __S_SHARED.icons.options,
-                                                        text: "Show all options"
-                                                    }]), "Actions"));
-                                            }
-                                        });
-                                    } else if (isChatList) {
-                                        const buttonContainer = document.querySelector(".mb-md");
-
-                                        if (buttonContainer) {
-                                            if (!buttonContainer.dataset["__S_done"]) {
-                                                buttonContainer.dataset["__S_done"] = true;
-
-                                                const toolbar = document.createElement("div");
-
-                                                toolbar.classList.add("__S-toolbar");
-
-                                                toolbar.appendChild(createButton("__S-load", __S_SHARED.icons.load,
-                                                    loadAllChats, "Load all chats"));
-
-                                                toolbar.appendChild(createButton("__S-dates", __S_SHARED.icons.dates,
-                                                    showDetailedDates, "Show dates"));
-
-                                                __S_SHARED.sorts.forEach(sort => {
-                                                    toolbar.appendChild(createButton("__S-sort", sort.icon,
-                                                        () => sortChats({ sort: sort.sort }), sort.title));
-                                                });
-
-                                                toolbar.appendChild(createButton("__S-details", __S_SHARED.icons.external,
-                                                    getChatsDetails, "Show details"));
-                                                toolbar.appendChild(createButton("__S-options", __S_SHARED.icons.options,
-                                                    showOptions, "Show options"));
-
-                                                buttonContainer.firstChild.style.whiteSpace = "nowrap";
-                                                buttonContainer.insertBefore(toolbar, buttonContainer.lastElementChild);
-                                            }
-                                        } else {
-                                            showToast("not found");
+                                            parent.appendChild(createButton("__S-actions", __S_SHARED.icons.more,
+                                                (e, button) => showActions(button, [{
+                                                    action: setCustomFilter,
+                                                    icon: __S_SHARED.icons.filter,
+                                                    text: "Set custom filter"
+                                                }, ...getPaginationActions(), {
+                                                    action: showOptions,
+                                                    icon: __S_SHARED.icons.options,
+                                                    text: "Show all options"
+                                                }]), "Actions"));
                                         }
-                                    } else if (isBotPage) {
-                                        const botId = window.location.href.split("/").pop(),
-                                            buttonContainer = [...container.querySelectorAll("div")]
-                                                .filter(d => d.querySelectorAll(":scope>a").length > 0 &&
-                                                    d.querySelectorAll(":scope>button").length > 0)
-                                                .pop(),
-                                            detailsContainer = container.querySelector(".opacity-60.text-sm");
+                                    });
+                                } else if (isChatList) {
+                                    const buttonContainer = document.querySelector(".mb-md");
 
-                                        if (buttonContainer) {
-                                            if (!buttonContainer.dataset["__S_done"]) {
-                                                buttonContainer.dataset["__S_done"] = true;
+                                    if (buttonContainer) {
+                                        if (!buttonContainer.dataset["__S_done"]) {
+                                            buttonContainer.dataset["__S_done"] = true;
 
-                                                const lastButton = [...buttonContainer.querySelectorAll(":scope>button")].pop();
+                                            const toolbar = document.createElement("div");
 
-                                                const createBotButton = (className, icon, text, clickHandler) => {
-                                                    const newButton = lastButton.cloneNode(true);
+                                            toolbar.classList.add("__S-toolbar");
 
-                                                    newButton.dataset["botId"] = botId;
-                                                    newButton.classList.add("__S-button");
-                                                    newButton.classList.add("__S-bot-button");
-                                                    if (className) {
-                                                        Array.from(className).forEach(name => {
-                                                            newButton.classList.add(name);
-                                                        });
-                                                    }
-                                                    if (icon && icon.length) {
-                                                        newButton.innerHTML = icon;
-                                                    }
-                                                    if (text && text.length) {
-                                                        newButton.appendChild(document.createTextNode(text));
-                                                    }
-                                                    if (clickHandler) {
-                                                        newButton.addEventListener("click", () => clickHandler(newButton));
-                                                    }
-                                                    buttonContainer.appendChild(newButton);
-                                                    return newButton;
-                                                };
+                                            toolbar.appendChild(createButton("__S-load", __S_SHARED.icons.load,
+                                                loadAllChats, "Load all chats"));
 
-                                                const createDownloadButton = (text, icon, asPNG) => {
-                                                    createBotButton("__S-export-bot",
-                                                        icon,
-                                                        text,
-                                                        button => {
-                                                            const bot = _state.searchResults[button.dataset.botId];
+                                            toolbar.appendChild(createButton("__S-dates", __S_SHARED.icons.dates,
+                                                showDetailedDates, "Show dates"));
 
-                                                            if (bot) {
-                                                                const formatted = {
-                                                                    "name": bot.name,
-                                                                    "description": bot.persona,
-                                                                    "personality": bot.title,
-                                                                    "scenario": bot.scenario,
-                                                                    "first_mes": bot.greeting,
-                                                                    "mes_example": bot.dialogue
-                                                                }, name = `${bot.name}_${__S_SHARED.formatDate(new Date())}`;
+                                            __S_SHARED.sorts.forEach(sort => {
+                                                toolbar.appendChild(createButton("__S-sort", sort.icon,
+                                                    () => sortChats({ sort: sort.sort }), sort.title));
+                                            });
 
-                                                                if (asPNG) {
-                                                                    sendMessage("CREATE_PNG", {
-                                                                        avatarURL: new URL(bot.avatar_url, __S_SHARED.avatarBaseUrl).toString(),
-                                                                        name: name,
-                                                                        character: formatted
-                                                                    });
-                                                                } else {
-                                                                    downloadBlob(new Blob([ "\uFEFF" + JSON.stringify(formatted) ],
-                                                                        { type: "application/json;charset=utf-8" }), `${name}.json`);
-                                                                }
+                                            toolbar.appendChild(createButton("__S-details", __S_SHARED.icons.external,
+                                                getChatsDetails, "Show details"));
+                                            toolbar.appendChild(createButton("__S-options", __S_SHARED.icons.options,
+                                                showOptions, "Show options"));
+
+                                            buttonContainer.firstChild.style.whiteSpace = "nowrap";
+                                            buttonContainer.insertBefore(toolbar, buttonContainer.lastElementChild);
+                                        }
+                                    } else {
+                                        showToast("not found");
+                                    }
+                                } else if (isBotPage) {
+                                    const botId = window.location.href.split("/").pop(),
+                                        buttonContainer = [...container.querySelectorAll("div")]
+                                            .filter(d => d.querySelectorAll(":scope>a").length > 0 &&
+                                                d.querySelectorAll(":scope>button").length > 0)
+                                            .pop(),
+                                        detailsContainer = container.querySelector(".opacity-60.text-sm");
+
+                                    if (buttonContainer) {
+                                        if (!buttonContainer.dataset["__S_done"]) {
+                                            buttonContainer.dataset["__S_done"] = true;
+
+                                            const lastButton = [...buttonContainer.querySelectorAll(":scope>button")].pop();
+
+                                            const createBotButton = (className, icon, text, clickHandler) => {
+                                                const newButton = lastButton.cloneNode(true);
+
+                                                newButton.dataset["botId"] = botId;
+                                                newButton.classList.add("__S-button");
+                                                newButton.classList.add("__S-bot-button");
+                                                if (className) {
+                                                    Array.from(className).forEach(name => {
+                                                        newButton.classList.add(name);
+                                                    });
+                                                }
+                                                if (icon && icon.length) {
+                                                    newButton.innerHTML = icon;
+                                                }
+                                                if (text && text.length) {
+                                                    newButton.appendChild(document.createTextNode(text));
+                                                }
+                                                if (clickHandler) {
+                                                    newButton.addEventListener("click", () => clickHandler(newButton));
+                                                }
+                                                buttonContainer.appendChild(newButton);
+                                                return newButton;
+                                            };
+
+                                            const createDownloadButton = (text, icon, asPNG) => {
+                                                createBotButton("__S-export-bot",
+                                                    icon,
+                                                    text,
+                                                    button => {
+                                                        const bot = _state.searchResults[button.dataset.botId];
+
+                                                        if (bot) {
+                                                            const formatted = {
+                                                                "name": bot.name,
+                                                                "description": bot.persona,
+                                                                "personality": bot.title,
+                                                                "scenario": bot.scenario,
+                                                                "first_mes": bot.greeting,
+                                                                "mes_example": bot.dialogue
+                                                            }, name = `${bot.name}_${__S_SHARED.formatDate(new Date())}`;
+
+                                                            if (asPNG) {
+                                                                sendMessage("CREATE_PNG", {
+                                                                    avatarURL: new URL(bot.avatar_url, _options.avatarBaseUrl).href,
+                                                                    name: name,
+                                                                    character: formatted
+                                                                });
                                                             } else {
-                                                                showToast("Not found");
+                                                                downloadBlob(new Blob([ "\uFEFF" + JSON.stringify(formatted) ],
+                                                                    { type: "application/json;charset=utf-8" }), `${name}.json`);
                                                             }
-                                                        });
-                                                };
+                                                        } else {
+                                                            showToast("Not found");
+                                                        }
+                                                    });
+                                            };
 
-                                                createBotButton([
-                                                        "__S-read-later",
-                                                        "__S-read-later-button"
-                                                    ],
-                                                    __S_SHARED.icons.clock,
-                                                    "Later",
-                                                    toggleReadLater);
-                                                refreshReadLater();
+                                            createBotButton([
+                                                    "__S-read-later",
+                                                    "__S-read-later-button"
+                                                ],
+                                                __S_SHARED.icons.clock,
+                                                "Later",
+                                                toggleReadLater);
+                                            refreshReadLater();
 
-                                                createDownloadButton("Export JSON", __S_SHARED.icons.download);
-                                                createDownloadButton("Export PNG", __S_SHARED.icons.downloadImage, true);
-                                            }
+                                            createDownloadButton("Export JSON", __S_SHARED.icons.download);
+                                            createDownloadButton("Export PNG", __S_SHARED.icons.downloadImage, true);
                                         }
-                                        if (detailsContainer) {
-                                            if (!detailsContainer.dataset["__S_done"]) {
-                                                detailsContainer.dataset["__S_done"] = true;
+                                    }
+                                    if (detailsContainer) {
+                                        if (!detailsContainer.dataset["__S_done"]) {
+                                            detailsContainer.dataset["__S_done"] = true;
 
-                                                const bot = _state.searchResults[botId];
+                                            const bot = _state.searchResults[botId];
 
-                                                if (bot && bot.createdAt) {
-                                                    const date = new Date(bot.createdAt);
+                                            if (bot && bot.createdAt) {
+                                                const date = new Date(bot.createdAt);
 
-                                                    if (!isNaN(date)) {
-                                                        const firstText = detailsContainer.firstChild.cloneNode(true),
-                                                            textElement = firstText.lastChild;
+                                                if (!isNaN(date)) {
+                                                    const firstText = detailsContainer.firstChild.cloneNode(true),
+                                                        textElement = firstText.lastChild;
 
-                                                        firstText.classList.add("__S-bot-details");
-                                                        firstText.innerHTML = __S_SHARED.icons.clock;
-                                                        textElement.innerText = `Created: ${__S_SHARED.formatDate(date)}`;
-                                                        firstText.appendChild(textElement);
-                                                        detailsContainer.appendChild(firstText);
-                                                    }
+                                                    firstText.classList.add("__S-bot-details");
+                                                    firstText.innerHTML = __S_SHARED.icons.clock;
+                                                    textElement.innerText = `Created: ${__S_SHARED.formatDate(date)}`;
+                                                    firstText.appendChild(textElement);
+                                                    detailsContainer.appendChild(firstText);
                                                 }
                                             }
                                         }
+                                    }
+                                } else if (isChatPage) {
+                                    const buttonContainer = container.querySelector("div:not([role=separator]):not(.justify-end)");
+
+                                    if (buttonContainer) {
+                                        const toolbarContainer = buttonContainer.querySelector("div");
+
+                                        if (toolbarContainer && !buttonContainer.dataset["__S_done"]) {
+                                            buttonContainer.dataset["__S_done"] = true;
+
+                                            const toolbar = document.createElement("div");
+
+                                            toolbar.classList.add("__S-toolbar");
+
+                                            toolbar.appendChild(createButton("__S-load-messages", __S_SHARED.icons.load,
+                                                loadAllMessages, "Load all messages"));
+                                            toolbar.appendChild(createButton("__S-export-chat", __S_SHARED.icons.external,
+                                                exportChat, "Export chat"));
+                                            toolbar.appendChild(createButton("__S-options", __S_SHARED.icons.options,
+                                                showOptions, "Show options"));
+
+                                            toolbarContainer.lastElementChild.remove();
+                                            toolbarContainer.appendChild(toolbar);
+                                        }
+                                    }
+
+                                    const mainToolbarContainer = container.closest(".top-0").querySelector(".justify-end.items-center.gap-sm");
+
+                                    if (mainToolbarContainer &&
+                                        !mainToolbarContainer.dataset["__S_done"]) {
+
+                                        mainToolbarContainer.dataset["__S_done"] = true;
+
+                                        const original = [...mainToolbarContainer.getElementsByTagName("button")].pop(),
+                                            button = original.cloneNode(true);
+
+                                        button.classList.add("__S-header-button");
+                                        button.innerHTML = __S_SHARED.icons.memories;
+                                        button.addEventListener("click", editMemories);
+
+                                        const relative = document.createElement("div");
+
+                                        relative.classList.add("relative");
+
+                                        const middle = document.createElement("div");
+
+                                        middle.appendChild(button);
+                                        relative.appendChild(middle);
+
+                                        const buttonSet = original.closest(".gap-sm");
+
+                                        buttonSet.firstElementChild.after(relative);
+                                    }
+                                }
+                            /* } */
+
+                            const relevant = mutations
+                                .some(mutation => [...mutation.addedNodes]
+                                .some(node => container.contains(node)));
+
+                            if (relevant) {
+                                if ((isBotPage || isChatPage) && document.title === "") {
+                                    const botId = window.location.href.split("/").pop(),
+                                        bot = _state.searchResults[botId];
+
+                                    if (bot) {
+                                        document.title = isBotPage ?
+                                            `${bot.name} - Explore this AI chatbot on Spicychat` :
+                                            isChatPage ?
+                                                `Chat with ${bot.name} on Spicychat` :
+                                                "";
+                                    }
+                                }
+                                requestAnimationFrame(() => {
+                                    renderPending = false;
+                                    if (isCharacterList) {
+                                        applyGridFixes();
+                                        refreshFilter();
+                                        highlightVisibleDescriptions(true);
+                                        initReadLater();
+                                        reorderGrid();
+                                    } else if (isChatList) {
+                                        highlightPrivateChats(true);
                                     } else if (isChatPage) {
-                                        const buttonContainer = container.querySelector("div:not([role=separator]):not(.justify-end)");
-
-                                        if (buttonContainer) {
-                                            const toolbarContainer = buttonContainer.querySelector("div");
-
-                                            if (toolbarContainer && !buttonContainer.dataset["__S_done"]) {
-                                                buttonContainer.dataset["__S_done"] = true;
-
-                                                const toolbar = document.createElement("div");
-
-                                                toolbar.classList.add("__S-toolbar");
-
-                                                toolbar.appendChild(createButton("__S-load-messages", __S_SHARED.icons.load,
-                                                    loadAllMessages, "Load all messages"));
-                                                toolbar.appendChild(createButton("__S-export-chat", __S_SHARED.icons.external,
-                                                    exportChat, "Export chat"));
-                                                toolbar.appendChild(createButton("__S-options", __S_SHARED.icons.options,
-                                                    showOptions, "Show options"));
-
-                                                toolbarContainer.lastElementChild.remove();
-                                                toolbarContainer.appendChild(toolbar);
-                                            }
-                                        }
-
-                                        const mainToolbarContainer = container.closest(".top-0").querySelector(".justify-end.items-center.gap-sm");
-
-                                        if (mainToolbarContainer &&
-                                            !mainToolbarContainer.dataset["__S_done"]) {
-
-                                            mainToolbarContainer.dataset["__S_done"] = true;
-
-                                            const original = [...mainToolbarContainer.getElementsByTagName("button")].pop(),
-                                                button = original.cloneNode(true);
-
-                                            button.classList.add("__S-header-button");
-                                            button.innerHTML = __S_SHARED.icons.memories;
-                                            button.addEventListener("click", editMemories);
-
-                                            const relative = document.createElement("div");
-
-                                            relative.classList.add("relative");
-
-                                            const middle = document.createElement("div");
-
-                                            middle.appendChild(button);
-                                            relative.appendChild(middle);
-
-                                            const buttonSet = original.closest(".gap-sm");
-
-                                            buttonSet.firstElementChild.after(relative);
-                                        }
+                                        applyChatBackground();
                                     }
-                                /* } */
+                                });
+                            } else {
+                                if (isChatPage) {
+                                    if (mutations.filter(mutation => !mutation.target.closest("textarea")).length) {
+                                        const nodes = [...new Set(mutations.flatMap(mutation => [
+                                            mutation.type === "childList" ? undefined: mutation.target,
+                                            ...mutation.addedNodes,
+                                            ...mutation.removedNodes
+                                        ]).filter(n => n))];
 
-                                const relevant = mutations
-                                    .some(mutation => [...mutation.addedNodes]
-                                    .some(node => container.contains(node)));
-
-                                if (relevant) {
-                                    if ((isBotPage || isChatPage) && document.title === "") {
-                                        const botId = window.location.href.split("/").pop(),
-                                            bot = _state.searchResults[botId];
-
-                                        if (bot) {
-                                            document.title = isBotPage ?
-                                                `${bot.name} - Explore this AI chatbot on Spicychat` :
-                                                isChatPage ?
-                                                    `Chat with ${bot.name} on Spicychat` :
-                                                    "";
-                                        }
-                                    }
-                                    requestAnimationFrame(() => {
-                                        renderPending = false;
-                                        if (isCharacterList) {
-                                            applyGridFixes();
-                                            refreshFilter();
-                                            highlightVisibleDescriptions(true);
-                                            initReadLater();
-                                            reorderGrid();
-                                        } else if (isChatList) {
-                                            highlightPrivateChats(true);
-                                        } else if (isChatPage) {
+                                        if (!(nodes.length === 1 && nodes[0].shadowRoot)) {
                                             applyChatBackground();
                                         }
-                                    });
-                                } else {
-                                    if (isChatPage) {
-                                        if (mutations.filter(mutation => !mutation.target.closest("textarea")).length) {
-                                            const nodes = [...new Set(mutations.flatMap(mutation => [
-                                                mutation.type === "childList" ? undefined: mutation.target,
-                                                ...mutation.addedNodes,
-                                                ...mutation.removedNodes
-                                            ]).filter(n => n))];
-
-                                            if (!(nodes.length === 1 && nodes[0].shadowRoot)) {
-                                                applyChatBackground();
-                                            }
-                                        }
                                     }
-                                    renderPending = false;
                                 }
-                            } else {
                                 renderPending = false;
                             }
+                        } else {
+                            renderPending = false;
                         }
                     }
-                });
-                observer.observe(document.body, { childList: true, subtree: true });
-            } else {
-                const test = new URLSearchParams(window.location.search).get("test");
-
-                if (test) {
-                    document.body.appendChild(createButton("__S-test", __S_SHARED.icons.options,
-                        () => showToast(`Test ${test}`), "Test"));
                 }
-            }
+            });
+            observer.observe(document.body, { childList: true, subtree: true });
         })();
     });
 
@@ -2455,6 +2496,9 @@
                     break;
                 case "OPTIONS_CHANGED":
                     applyOptions(message.options);
+                    break;
+                case "READ_LATER_CHANGED":
+                    refreshReadLater();
                     break;
                 case "SET_FILTER":
                     setFilterText(message);

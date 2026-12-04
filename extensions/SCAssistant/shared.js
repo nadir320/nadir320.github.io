@@ -1,12 +1,6 @@
 ﻿"use strict";
 
-window.__S_SHARED = {
-    avatarBaseUrl: "https://cdn.nd-api.com/",
-    baseUrls: [
-        "https://spicychat.ai/",
-        "https://pixelchat.ai/"
-    ],
-    chatUrl: "https://prod.nd-api.com/chat",
+globalThis.__S_SHARED = globalThis.__S_SHARED || {
     formatDate: (date, culture) => {
         const dateFormatter = new Intl.DateTimeFormat(culture, {
             day: "2-digit",
@@ -138,6 +132,19 @@ window.__S_SHARED = {
                 <path d="M19.4 15C19.8 14.1 20 13.1 20 12C20 10.9 19.8 9.9 19.4 9L21 7.5L18.5 5L17 6.6C16.1 6.2 15.1 6 14 6L13.5 4H10.5L10 6C8.9 6.2 7.9 6.5 7 6.9L5.5 5.5L3 8L4.6 9.5C4.2 10.4 4 11.4 4 12.5C4 13.6 4.2 14.6 4.6 15.5L3 17L5.5 19.5L7 18C7.9 18.4 8.9 18.7 10 19L10.5 21H13.5L14 19C15.1 18.8 16.1 18.5 17 18.1L18.5 19.5L21 17L19.4 15Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
         `,
+        pages: `
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 7.5C10.5 6 7.5 5 3 5V18C7.5 18 10.5 19 12 20.5M12 7.5V20.5M12 7.5C13.5 6 16.5 5 21 5V18C16.5 18 13.5 19 12 20.5"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"/>
+                <path d="M6 9C7.5 9.1 9 9.5 10 10M6 13C7.5 13.1 9 13.5 10 14M18 9C16.5 9.1 15 9.5 14 10M18 13C16.5 13.1 15 13.5 14 14"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"/>
+            </svg>
+        `,
         question: `
             <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M9.5 9C9.5 7.34315 10.6193 6 12 6C13.933 6 15.5 7.34315 15.5 9C15.5 10.5 14.5 11.25 13 12C12.3333 12.3333 12 13 12 14"
@@ -170,7 +177,6 @@ window.__S_SHARED = {
 
         return pathName.includes("/chat/");
     },
-    messagesUrl: "https://prod.nd-api.com/messages",
     sorts: [
         {
             title: "Sort (A to Z)",
@@ -487,6 +493,5 @@ window.__S_SHARED = {
                 pointer-events: none;
             }
         `
-    },
-    version: "1.0.26"
+    }
 };

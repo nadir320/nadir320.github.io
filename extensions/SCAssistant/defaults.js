@@ -186,12 +186,16 @@ export const BANNERS = [
     "Home|Top|Rulebooks (Mobile)",
     "Home|Top|Black Friday 2026 (Desktop)",
     "Home|Top|Black Friday 2026 (Mobile)",
+    "Home|Top|Glimpse (Desktop)",
+    "Home|Top|Glimpse (Mobile)",
     "MyChats|Top|More Memory (Desktop)",
     "MyChats|Top|More Memory (Mobile)",
     "MyChats|Top|New Convo Images (Desktop)",
     "MyChats|Top|New Convo Images (Mobile)",
     "MyChats|Top|Black Friday 2026 (Desktop)",
-    "MyChats|Top|Black Friday 2026 (Mobile)"
+    "MyChats|Top|Black Friday 2026 (Mobile)",
+    "MyChats|Top|Glimpse (Desktop)",
+    "MyChats|Top|Glimpse (Mobile)"
 ];
 
 export const MEMORIES = [
@@ -203,3 +207,5 @@ export const MEMORIES = [
 
 export const MEMORIES_INTERVAL = 10;
 export const MEMORIES_MIN_SCORE = 3;
+
+export const AVATAR_BASE_URL = "https://cdn.nd-api.com/";

@@ -79,7 +79,9 @@
         });
     };
 
-    document.getElementById("version").innerText = `Version: ${__S_SHARED.version}`;
+    const manifest = chrome.runtime.getManifest();
+
+    document.getElementById("version").innerText = `Version: ${manifest.version}`;
 
     document.getElementById("save").addEventListener("click", async () => await save());
 
