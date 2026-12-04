@@ -662,6 +662,9 @@
                     [...h.querySelectorAll(".whitespace-nowrap")]
                         .forEach(w => w.classList.remove("whitespace-nowrap"));
                 }
+
+                [...d.querySelectorAll(".text-ellipsis")]
+                    .forEach(e => e.style.wordBreak = "break-word");
             });
 
         if (_options.newTabButtons) {
