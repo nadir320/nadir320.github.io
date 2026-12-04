@@ -1,6 +1,7 @@
 ﻿"use strict";
 
 /*
+    - page selector
     - more about characters
     - manage stored chats (__S_chats)
 */
@@ -129,7 +130,7 @@
 
     initState();
 
-    if (window.location.href.startsWith(__S_SHARED.baseUrl)) {
+    if (__S_SHARED.baseUrls.some(baseUrl => window.location.href.startsWith(baseUrl))) {
         (() => {
             const originalOpen = XMLHttpRequest.prototype.open,
                 originalSend = XMLHttpRequest.prototype.send,
@@ -587,10 +588,15 @@
 
     const applyGridFixes = () => {
         [...document.getElementsByClassName("\!overflow-y-auto")].forEach(e => {
-            const p = e.closest(".h-\\[180px\\]");
+            const p = e.closest(".min-h-\\[180px\\]");
 
-            p.style.height = "auto";
-            [...p.getElementsByClassName("max-h-9")].forEach(h => h.classList.remove("max-h-9"));
+            if (p) {
+                p.style.height = "auto";
+                [...p.getElementsByClassName("max-h-9")].forEach(h => {
+                    h.classList.add("__S-h-fixed");
+                    h.classList.remove("max-h-9");
+                });
+            }
 
             const f = e.cloneNode(true);
 
@@ -636,8 +642,27 @@
 
         const links = getChatLinks();
 
+        if (links.length) {
+            const grid = links[0].closest(".grid");
+
+            if (grid) {
+                grid.classList.add("__S-grid");
+            }
+        }
+
         links.map(e => e.closest(".grid>div"))
-            .forEach(d => d.classList.add("__S-char-link"));
+            .forEach(d => {
+                d.classList.add("__S-char-link");
+
+                const h = d.querySelector(".h-10");
+
+                if (h) {
+                    h.classList.remove("h-10");
+
+                    [...h.querySelectorAll(".whitespace-nowrap")]
+                        .forEach(w => w.classList.remove("whitespace-nowrap"));
+                }
+            });
 
         if (_options.newTabButtons) {
             links
@@ -675,15 +700,14 @@
                     a.setAttribute("href", `/chatbot/${botId}`);
                     a.classList.add("__S-bot-link");
 
-                    const card = a.closest("[data-testid=CharacterCard]"),
-                        profileButton = card && card.querySelector("[data-testid=CharacterCardOverlayActions-Info]"),
-                        profileLink = profileButton && profileButton.querySelector("a");
+                    const card = a.closest(".group"),
+                        profileLink = card && card.querySelector(".right-2 a");
 
                     if (profileLink) {
                         const handler = e => {
                             profileLink.click();
+                            e.cancelBubble = true;
                             e.preventDefault();
-                            e.cancelBubble();
                         };
 
                         _state.handlers.set(a, handler);
@@ -1283,18 +1307,14 @@
         let character = _state.searchResults[parts.pop()] ||
             _state.searchResults[parts.pop()];
 
-        if (character) {
-            sendMessage("EXPORT_CHAT", {
-                chat: {
-                    character: character,
-                    conversation: _state.conversation,
-                    messages: _state.messages,
-                    theme: getTheme()
-                }
-            });
-        } else {
-            showToast("Not found");
-        }
+        sendMessage("EXPORT_CHAT", {
+            chat: {
+                character: character,
+                conversation: _state.conversation,
+                messages: _state.messages,
+                theme: getTheme()
+            }
+        });
     };
 
     const findFilteredWords = (text, filter) => {
@@ -1489,7 +1509,8 @@
         let count = 0;
 
         [...document.querySelectorAll(".bg-purple-9\\/\\[\\.47\\].w-7.h-7")]
-            .map(e => e.closest(".grid>div>div"))
+            .map(e => e.closest(".grid>div>div>div"))
+            .filter(e => e)
             .forEach(m => {
                 m.classList.add("__S-highlight");
                 count++;
@@ -1578,7 +1599,16 @@
                 if (done) {
                     scrollDown();
                 }
-                showToast(`${getChats().length.toLocaleString()} chats` + (done ? " loaded" : ""));
+
+                const chats = getChats(),
+                    deleted = chats.filter(a => a.closest(".__S-error"));
+
+                let message = `${chats.length.toLocaleString()} chats` + (done ? " loaded" : "");
+
+                if (deleted.length > 0) {
+                    message += `, ${deleted.length.toLocaleString()} deleted`;
+                }
+                showToast(message);
             }
         }
 
@@ -1592,8 +1622,9 @@
             const container = getChatContainer();
 
             if (container) {
-                const loadMoreButton = container.querySelector("button.z-0"),
-                    loadingWheel = container.querySelector(".pb-0");
+                const loadingWheelContainer = container.querySelector(".pb-0"),
+                    loadMoreButton = loadingWheelContainer && loadingWheelContainer.querySelector(":scope>button"),
+                    loadingWheel = loadingWheelContainer && loadingWheelContainer.querySelector(":scope>div");
 
                 if (loadMoreButton || loadingWheel) {
                     if (loadMoreButton) {
@@ -1881,7 +1912,7 @@
         let timeout;
 
         element.className = "__S-toast";
-        element.textContent = message;
+        element.innerHTML = message;
 
         if (!_toast.host || !_toast.host.isConnected) {
             _toast.host = document.createElement("div");
@@ -1929,8 +1960,8 @@
                 chats = getChatMap();
 
             chats.sort((a, b) => {
-                const byName = () => (a.chat.label || a.chat.character.name)
-                    .localeCompare(b.chat.label || b.chat.character.name);
+                const byName = () => (a.chat.label || a.chat.character?.name || "")
+                    .localeCompare(b.chat.label || b.chat.character?.name || "");
 
                 let r = 0;
 
@@ -2082,7 +2113,7 @@
                 return button;
             };
 
-            if (window.location.href.startsWith(__S_SHARED.baseUrl)) {
+            if (__S_SHARED.baseUrls.some(baseUrl => window.location.href.startsWith(baseUrl))) {
                 let renderPending = false;
 
                 const observer = new MutationObserver(mutations => {

@@ -2,7 +2,10 @@
 
 window.__S_SHARED = {
     avatarBaseUrl: "https://cdn.nd-api.com/",
-    baseUrl: "https://spicychat.ai/",
+    baseUrls: [
+        "https://spicychat.ai/",
+        "https://pixelchat.ai/"
+    ],
     chatUrl: "https://prod.nd-api.com/chat",
     formatDate: (date, culture) => {
         const dateFormatter = new Intl.DateTimeFormat(culture, {
@@ -306,14 +309,13 @@ window.__S_SHARED = {
                 min-width: fit-content;
             }
 
-            [data-testid='ExploreLorebookCTA'] {
+            .contents:has(>.py-lg) {
                 display: none !important;
             }
 
             .dark .__S-highlight {
                 background-color: rgba(255, 255, 255, 0.15);
                 border-color: rgba(255, 255, 0, 0.5) !important;
-                border-width: 1px;
             }
 
             .dark .__S-highlight:hover {
@@ -387,7 +389,7 @@ window.__S_SHARED = {
                 top: 2.75rem;
             }
 
-            .__S-read-later-button:not(.left-2) {
+            .__S-char-button.__S-read-later-button:not(.left-2) {
                 left: 2.75rem;
             }
 
@@ -424,23 +426,28 @@ window.__S_SHARED = {
                 fill: yellow;
             }
 
-            .grid > div {
+            .__S-grid > div,
+            .__S-grid > div > div {
                 display: flex;
             }
 
-            .grid > div.dim *:not(:has(>*), .absolute, svg, svg *) {
+            .__S-grid > div > div {
+                flex: 1;
+            }
+
+            .__S-grid > div.dim *:not(:has(>*), .absolute, svg, svg *) {
                 transition: filter 0.5s, opacity 0.5s;
                 filter: sepia(60%) blur(0px);
                 opacity: 0.4;
             }
 
-            .grid > div.dim:hover *:not(:has(>*), .absolute, svg, svg *) {
+            .__S-grid > div.dim:hover *:not(:has(>*), .absolute, svg, svg *) {
                 filter: none;
                 opacity: 1;
             }
 
             @media (max-width: 768px) {
-                .grid > div.dim *:not(:has(>*), .absolute, svg, svg *) {
+                .__S-grid > div.dim *:not(:has(>*), .absolute, svg, svg *) {
                     opacity: 0.75;
                 }
             }
@@ -481,5 +488,5 @@ window.__S_SHARED = {
             }
         `
     },
-    version: "1.0.22"
+    version: "1.0.26"
 };

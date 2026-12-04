@@ -142,7 +142,9 @@ chrome.webNavigation.onHistoryStateUpdated.addListener(async ({ tabId, frameId, 
     });
 });
 
-const isSupportedUrl = url => url?.startsWith("https://spicychat.ai/") || url?.startsWith("https://localhost/");
+const isSupportedUrl = url => url?.startsWith("https://pixelchat.ai/") ||
+    url?.startsWith("https://spicychat.ai/") ||
+    url?.startsWith("https://localhost/");
 
 const createCharacterPNG = async (sender, message) => {
     try {

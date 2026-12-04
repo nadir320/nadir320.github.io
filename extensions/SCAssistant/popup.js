@@ -36,44 +36,53 @@ window.addEventListener("DOMContentLoaded", async () => {
             currentWindow: true
         });
 
-        const isSupportedURL = tab.url.includes(__S_SHARED.baseUrl);
+        const homeUrl = __S_SHARED.baseUrls.filter(baseUrl => tab.url.includes(baseUrl)).pop();
 
         const homeButton = document.getElementById("home"),
             optionsButton = document.getElementById("options");
 
         if (homeButton) {
-            if (isSupportedURL) {
-                homeButton.textContent = "Home";
-            } else {
-                homeButton.textContent = __S_SHARED.baseUrl;
-                /*homeButton.addEventListener("click", async () => {
+            const setButtonLink = (button, href) =>
+                button.addEventListener("click", async () => {
                     try {
-                        await chrome.tabs.create({
-                            windowId: tab.windowId,
-                            url: __S_SHARED.baseUrl
+                        await chrome.tabs.update(tab.id, {
+                            url: href
                         });
+                        /* await chrome.tabs.create({
+                            windowId: tab.windowId,
+                            url: href
+                        }); */
+                        window.close();
                     } catch (e) {
                         window.alert(e.message);
                     }
-                    window.close();
-                });*/
-            }
-            homeButton.addEventListener("click", async () => {
-                try {
-                    await chrome.tabs.update(tab.id, {
-                        url: __S_SHARED.baseUrl
-                    });
-                    window.close();
-                } catch (e) {
-                    window.alert(e.message);
+                });
+
+            if (homeUrl) {
+                homeButton.textContent = "Home";
+                setButtonLink(homeButton, homeUrl);
+            } else {
+                let first = true;
+
+                for (const baseUrl of __S_SHARED.baseUrls) {
+                    let button = homeButton;
+
+                    if (first) {
+                        first = false;
+                    } else {
+                        button = button.cloneNode(true);
+                        homeButton.after(button);
+                    }
+                    button.textContent = baseUrl;
+                    setButtonLink(button, baseUrl);
                 }
-            });
+            }
         }
         if (optionsButton) {
             buttonToMessage(optionsButton, { type: "SHOW_OPTIONS" }, undefined, undefined, () => chrome.runtime.openOptionsPage());
         }
 
-        if (isSupportedURL) {
+        if (homeUrl) {
             buttonToMessage("test", "TEST");
 
             const isCharacterList = __S_SHARED.isCharacterList(tab.url),

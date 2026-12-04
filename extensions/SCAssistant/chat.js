@@ -245,7 +245,7 @@ window.addEventListener("DOMContentLoaded", async () => {
 
         const buttonRaw = document.getElementById("downloadRaw"),
             buttonHtml = document.getElementById("downloadChat"),
-            name = chat.character.name,
+            name = chat.character?.name ?? "Unknown",
             title = `${document.title} with ${name + (chat.conversation.label ? ` (${chat.conversation.label})` : "")} - ${chat.messages.length} messages`;
 
         document.title = title;
