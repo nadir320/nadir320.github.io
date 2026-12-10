@@ -161,10 +161,10 @@ globalThis.__S_SHARED = globalThis.__S_SHARED || {
     isCharacterList: url => {
         const pathName = new window.URL(url || window.location.href).pathname;
 
-        return pathName === "/" ||
+        return window.location.search.startsWith("?public_characters_alias") ||
             pathName.includes("/creator/") ||
             pathName.endsWith("/recommended-bots") ||
-            pathName.endsWith("/favorite-bots");
+            globalThis.__S_SHARED.isFavoriteList(url);
     },
     isChatList: url => {
         const pathName = new window.URL(url || window.location.href).pathname;
@@ -176,6 +176,11 @@ globalThis.__S_SHARED = globalThis.__S_SHARED || {
         const pathName = new window.URL(url || window.location.href).pathname;
 
         return pathName.includes("/chat/");
+    },
+    isFavoriteList: url => {
+        const pathName = new window.URL(url || window.location.href).pathname;
+
+        return pathName.endsWith("/favorite-bots");
     },
     sorts: [
         {
@@ -315,7 +320,7 @@ globalThis.__S_SHARED = globalThis.__S_SHARED || {
                 min-width: fit-content;
             }
 
-            .contents:has(>.py-lg) {
+            .contents:has(>.py-lg):has(a) {
                 display: none !important;
             }
 
@@ -433,12 +438,11 @@ globalThis.__S_SHARED = globalThis.__S_SHARED || {
             }
 
             .__S-grid > div,
-            .__S-grid > div > div {
+            .__S-char-grid > div > div,
+            .__S-fav-grid > div > div,
+            .__S-fav-grid > div > div > div,
+            .__S-fav-grid > div > div > div > div {
                 display: flex;
-            }
-
-            .__S-grid > div > div {
-                flex: 1;
             }
 
             .__S-grid > div.dim *:not(:has(>*), .absolute, svg, svg *) {

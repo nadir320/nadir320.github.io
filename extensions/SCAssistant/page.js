@@ -643,7 +643,11 @@
             const grid = links[0].closest(".grid");
 
             if (grid) {
+                const isFavGrid = __S_SHARED.isFavoriteList();
+
                 grid.classList.add("__S-grid");
+                grid.classList[isFavGrid ? "remove" : "add"]("__S-char-grid");
+                grid.classList[isFavGrid ? "add" : "remove"]("__S-fav-grid");
             }
         }
 
@@ -1345,7 +1349,7 @@
     const getBotContainer = () => {
         const avatar = document.querySelector("img[alt='avatar image']");
 
-        return avatar && avatar.closest("div");
+        return avatar && avatar.closest(".flex");
     };
 
     const getChatContainer = () => document.querySelector("[data-chat-scroll-area=chat]");
@@ -1367,7 +1371,7 @@
     };
 
     const getChatLinks = all => [...document.querySelectorAll("a[href]")]
-        .filter(a => a.getAttribute("href").startsWith("/chat/") || a.dataset.chatHref)
+        .filter(a => a.getAttribute("href").includes("/chat/") || a.dataset.chatHref)
         .map(a => a.parentElement)
         .filter((e, i) => all || i % 2 === 0);
 
@@ -1404,7 +1408,7 @@
     const getCurrentChatMessages = () => _state.messages.slice().sort((a, b) => b.createdAt - a.createdAt);
 
     const getFilterInputs = () => [...document.querySelectorAll("input[type='text'], input:not([type])")]
-        .filter(input => /search/i.test(input.getAttribute("placeholder")))
+        .filter(input => input.classList.contains("placeholder:text-gray-10"))
         .filter(input => input.parentElement.getElementsByTagName("svg").length);
 
     const getLoadMoreChatsButton = () => {
@@ -1429,8 +1433,10 @@
             page = parseInt(_state.searchResults.page),
             pages = Math.ceil(parseInt(_state.searchResults.found) / 48);
 
-        if (!isNaN(page) && !isNaN(pages) && pages > 10) {
-            showToast(`Page ${page.toLocaleString()} of ${pages.toLocaleString()}`);
+        if (!isNaN(page) && !isNaN(pages)) {
+            if (_options.showSentCommands) {
+                showToast(`Page ${page.toLocaleString()} of ${pages.toLocaleString()}`);
+            }
 
             const done = new Set();
 
@@ -1447,13 +1453,15 @@
             };
 
             if (page > 1) createAction(1, "First page");
-            for (let i = 1, l = Math.log(pages, 10); i < l; i++) {
-                const n = Math.pow(10, i);
+            if (pages > 10) {
+                for (let i = 1, l = Math.log(pages, 10); i < l; i++) {
+                    const n = Math.pow(10, i);
 
-                if (page > n) createAction(page - n);
-                if (page < pages - n) createAction(page + n);
+                    if (page > n) createAction(page - n);
+                    if (page < pages - n) createAction(page + n);
+                }
             }
-            createAction(pages, `Last page (${pages.toLocaleString()})`);
+            if (page < pages) createAction(pages, `Last page (${pages.toLocaleString()})`);
         }
         return actions.sort((a, b) => a.page > b.page ? 1 : a.page < b.page ? -1 : 0);
     };
@@ -1787,9 +1795,10 @@
     };
 
     const reorderGrid = () => {
-        const grid = document.querySelector(".__S-char-link").parentElement;
+        const firstLink = document.querySelector(".__S-char-link"),
+            grid = firstLink && firstLink.parentElement;
 
-        if (grid.querySelector(".__S-read-later-current")) {
+        if (grid && grid.querySelector(".__S-read-later-current")) {
             const links = [...Array.from(grid.getElementsByClassName("__S-char-link"))];
 
             const first = [],
