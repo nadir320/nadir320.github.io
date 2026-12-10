@@ -161,7 +161,7 @@ globalThis.__S_SHARED = globalThis.__S_SHARED || {
     isCharacterList: url => {
         const pathName = new window.URL(url || window.location.href).pathname;
 
-        return window.location.search.startsWith("?public_characters_alias") ||
+        return window.location.search.includes("public_characters_alias") ||
             pathName.includes("/creator/") ||
             pathName.endsWith("/recommended-bots") ||
             globalThis.__S_SHARED.isFavoriteList(url);
