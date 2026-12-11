@@ -161,7 +161,8 @@ globalThis.__S_SHARED = globalThis.__S_SHARED || {
     isCharacterList: url => {
         const pathName = new window.URL(url || window.location.href).pathname;
 
-        return window.location.search.includes("public_characters_alias") ||
+        return pathName === "/" ||
+			window.location.search.includes("public_characters_alias") ||
             pathName.includes("/creator/") ||
             pathName.endsWith("/recommended-bots") ||
             globalThis.__S_SHARED.isFavoriteList(url);
@@ -320,7 +321,7 @@ globalThis.__S_SHARED = globalThis.__S_SHARED || {
                 min-width: fit-content;
             }
 
-            .contents:has(>.py-lg):has(a) {
+            .contents:has(> .py-lg > a) {
                 display: none !important;
             }
 
@@ -437,27 +438,31 @@ globalThis.__S_SHARED = globalThis.__S_SHARED || {
                 fill: yellow;
             }
 
-            .__S-grid > div,
-            .__S-char-grid > div > div,
-            .__S-fav-grid > div > div,
-            .__S-fav-grid > div > div > div,
-            .__S-fav-grid > div > div > div > div {
+            .__S-grid .__S-char-link,
+            .__S-char-grid .__S-char-link > div:last-of-type,
+            .__S-fav-grid .__S-char-link > div:last-of-type,
+            .__S-fav-grid .__S-char-link > div:last-of-type > div,
+            .__S-fav-grid .__S-char-link > div:last-of-type > div > div {
                 display: flex;
             }
 
-            .__S-grid > div.dim *:not(:has(>*), .absolute, svg, svg *) {
+			.__S-grid .__S-char-link > div:first-of-type:not(:last-of-type) {
+				display: none;
+			}
+
+            .__S-grid .__S-char-link.dim *:not(:has(> *), .absolute, svg, svg *) {
                 transition: filter 0.5s, opacity 0.5s;
                 filter: sepia(60%) blur(0px);
                 opacity: 0.4;
             }
 
-            .__S-grid > div.dim:hover *:not(:has(>*), .absolute, svg, svg *) {
+            .__S-grid .__S-char-link.dim:hover *:not(:has(> *), .absolute, svg, svg *) {
                 filter: none;
                 opacity: 1;
             }
 
             @media (max-width: 768px) {
-                .__S-grid > div.dim *:not(:has(>*), .absolute, svg, svg *) {
+                .__S-grid .__S-char-link.dim *:not(:has(> *), .absolute, svg, svg *) {
                     opacity: 0.75;
                 }
             }

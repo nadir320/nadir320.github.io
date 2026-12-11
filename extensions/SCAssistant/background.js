@@ -181,6 +181,10 @@ const createCharacterPNG = async (sender, message) => {
 };
 
 const isSupportedUrl = url => {
+	if (!url) {
+		return false;
+	}
+
     const current = new URL(url.toLowerCase()),
         permissions = chrome.runtime.getManifest().host_permissions || [];
 
