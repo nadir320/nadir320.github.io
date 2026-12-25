@@ -1,0 +1,14 @@
+﻿{
+    "description": "Test Extension",
+    "icons": {
+        "128": "test.png"
+    },
+    "incognito": "split",
+    "manifest_version": 3,
+    "name": "Test Extension",
+    "options_ui": {
+        "page": "options.html",
+        "open_in_tab": true
+    },
+    "version": "1.0.0.0"
+}

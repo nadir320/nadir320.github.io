@@ -1,15 +1,66 @@
 ﻿{
-    "manifest_version": 3,
-
-    "name": "Test",
-    "description": "Test Extension",
-    "version": "1.0",
-    "icons": {
-        "128": "t.png"
+	"action": {
+		"default_icon": "icon.png",
+		"default_title": "Test Extension",
+		"default_popup": "popup.html"
+	},
+    "background": {
+        "service_worker": "background.js",
+        "type": "module"
     },
+    "content_scripts": [
+        {
+            "matches": [
+                "<all_urls>"
+            ],
+            "js": [
+                "content.js"
+            ],
+            "run_at": "document_start"
+        },
+        {
+            "matches": [
+                "<all_urls>"
+            ],
+            "js": [
+                "page.js"
+            ],
+            "run_at": "document_start",
+            "world": "MAIN"
+        }
+    ],
+    "declarative_net_request": {
+        "rule_resources": [
+            {
+                "id": "csp_rules",
+                "enabled": true,
+                "path": "rules.json"
+            }
+        ]
+    },
+    "description": "Test Extension",
+    "host_permissions": [
+        "<all_urls>"
+    ],
+    "icons": {
+        "128": "logo128.png"
+    },
+    "incognito": "split",
+    "manifest_version": 3,
+    "name": "Test Extension",
     "options_ui": {
         "page": "options.html",
         "open_in_tab": true
     },
-    "incognito": "split"
+    "permissions": [
+        "clipboardWrite",
+        "declarativeNetRequestWithHostAccess",
+        "notifications",
+        "offscreen",
+        "scripting",
+        "storage",
+        "tabs",
+        "webNavigation"
+    ],
+    "version": "1.0.0"
 }

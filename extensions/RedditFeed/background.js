@@ -1,4 +1,4 @@
-chrome.action.onClicked.addListener(tab => {
+﻿chrome.action.onClicked.addListener(tab => {
 	return;
 
 	const alert = message => chrome.notifications.create({

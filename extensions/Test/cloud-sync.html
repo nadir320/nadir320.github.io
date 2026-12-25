@@ -1,0 +1,149 @@
+﻿<!doctype HTML>
+<html>
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Cloud Sync</title>
+        <script src="cloud-sync.js"></script>
+        <style>
+            :root {
+                color-scheme: light dark;
+                --background: Canvas;
+                --half: color-mix(in srgb, CanvasText 50%, transparent);
+                --loader-dark: color-mix(in srgb, var(--background), black 20%);
+                --loader-light: color-mix(in srgb, var(--background), black 10%);
+            }
+
+            @media (prefers-color-scheme: dark) {
+                :root {
+                    --loader-dark: color-mix(in srgb, var(--background), white 50%);
+                    --loader-light: color-mix(in srgb, var(--background), white 60%);
+                }
+            }
+
+            * {
+                box-sizing: border-box;
+            }
+
+            body {
+                margin: 1rem;
+            }
+
+            button, input, textarea {
+                font-family: inherit;
+            }
+
+            button, input {
+                border: 1px solid var(--half);
+                border-radius: 0.25rem;
+            }
+
+            input {
+                padding: 0.125rem;
+            }
+
+            button {
+                cursor: pointer;
+                padding: 0.25rem 0.5rem;
+            }
+
+            input[readonly] {
+                background-color: var(--half);
+            }
+
+            .loader {
+                display: none;
+                inset: 0;
+                position: absolute;
+                opacity: 0.5;
+            }
+
+            .loading .loader { display: grid; }
+
+            .loader svg { width: 100%; height: 100%; }
+
+            .container {
+                border: 1px solid silver;
+                border-radius: 0.5rem;
+                box-shadow: 0 0.25rem 0.5rem var(--half);
+                box-sizing: border-box;
+                margin: 3rem auto;
+                padding: 1.5rem;
+                position: relative;
+                width: min(600px, calc(100% - 2rem));
+            }
+
+            .form {
+                display: grid;
+                gap: 1rem;
+                grid-template-columns: 1fr 3fr;
+            }
+
+            .form hr {
+                grid-column: span 2;
+                width: 100%;
+            }
+
+            .form label {
+                display: contents;
+            }
+
+            .form .buttons {
+                display: flex;
+                justify-content: flex-end;
+                gap: 1rem;
+                grid-column: 2;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="loader">
+                <svg xmlns=http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+                    <defs>
+                        <clipPath id="left-half">
+                            <rect x="0" y="0" width="50" height="100" />
+                        </clipPath>
+                        <clipPath id="right-half">
+                            <rect x="50" y="0" width="50" height="100" />
+                        </clipPath>
+                    </defs>
+
+                    <style>
+                    .page {
+                        animation: infinite-flip 1.5s infinite linear;
+                        transform-origin: 50px 50px;
+                        transform-style: preserve-3d;
+                    }
+
+                    @keyframes infinite-flip {
+                        0% { transform: rotateY(0deg); fill: var(--loader-light); }
+                        50% { fill: #8a8a8a; }
+                        100% { transform: rotateY(-180deg); fill: var(--loader-dark); }
+                    }
+                    </style>
+
+                    <circle cx="50" cy="50" r="40" fill="var(--loader-dark)" clip-path="url(#left-half)" />
+                    <circle cx="50" cy="50" r="40" fill="var(--loader-light)" clip-path="url(#right-half)" />
+                    <circle class="page" cx="50" cy="50" r="40" clip-path="url(#right-half)" />
+                </svg>
+            </div>
+            <div class="form">
+                <label>API key:<input id="apikey" value="AIzaSyCwiXtXQYJ1LqMkGHBjWWMKAD4-8TcvRvg"></label>
+                <label>Project:<input id="project" value="cloud-sync-e8b1f"></label>
+                <label>App id:<input id="appid" value="1:76324841615:web:7e9809b9265f37887e68fa"></label>
+                <label>Database:<input id="database" value="https://cloud-sync-e8b1f-default-rtdb.europe-west1.firebasedatabase.app/"></label>
+                <hr>
+                <label>Current user:<input id="current" readonly></label>
+                <hr>
+                <label>Username:<input id="username" value="test@test.com"></label>
+                <label>Password:<input id="password" type="password" value="test000"></label>
+                <div class="buttons">
+                    <button id="signin">Sign in</button>
+                    <button id="signup">Sign up</button>
+                    <button id="signout">Sign out</button>
+                </div>
+            </div>
+        </div>
+    </body>
+</html>

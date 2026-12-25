@@ -1,9 +1,4 @@
 ﻿{
-	"manifest_version": 3,
-
-	"name": "R",
-	"description": "Reddit Feed checker",
-	"version": "1.0",
 	"action": {
 		"default_icon": "icon.png",
 		"default_title": "Check Feed",
@@ -12,7 +7,17 @@
 	"background": {
 		"service_worker": "background.js"
 	},
-
-	"permissions": ["history", "tabs", "notifications", "storage"],
-	"host_permissions": ["https://www.reddit.com/*"]
+	"description": "Reddit Feed checker",
+	"host_permissions": [
+        "https://www.reddit.com/*"
+    ],
+	"manifest_version": 3,
+	"name": "Reddit Feed Checker",
+	"permissions": [
+        "history",
+        "notifications",
+        "storage",
+        "tabs"
+    ],
+	"version": "1.0.0"
 }
