@@ -1,8 +1,10 @@
 ﻿"use strict";
 
 /*
+    ~ readLater to cloud
     - more about characters
     - manage stored chats (__S_chats)
+    - stored chats to cloud
 */
 
 (() => {
@@ -65,7 +67,6 @@
                 }
             };
         })(),
-        _toast = {},
         _viewport = ((w) => {
             let _lvh;
 
@@ -344,13 +345,13 @@
                                     currentBody.message += [undefined, undefined, ...toAppend].join("\n");
                                     newMessage = JSON.stringify(currentBody);
                                     if (_options.showSentCommands) {
-                                        showToast(`Reminder sent (${toAppend.length.toLocaleString()} memories)`);
+                                        __S_SHARED.showToast(`Reminder sent (${toAppend.length.toLocaleString()} memories)`);
                                     }
                                 }
                             }
                         } catch (e) {
                             console.error(e.message);
-                            showToast(e.message);
+                            __S_SHARED.showToast(e.message);
                             newMessage = originalMessage;
                         }
                     }
@@ -391,7 +392,7 @@
                             currentBody.content += [undefined, undefined, ...toAppend].join("\n");
                             this.__body == JSON.stringify(currentBody);
                             if (_options.showSentCommands) {
-                                showToast(`${toAppend.length} memories restored`);
+                                __S_SHARED.showToast(`${toAppend.length} memories restored`);
                             }
                         }
                     }
@@ -456,6 +457,24 @@
                 catch (e) {
                     console.error(e);
                 }
+            } else if (url.endsWith("/oauth2/token")) {
+                try {
+                    const clone = response.clone();
+
+                    const data = await clone.json();
+
+                    if (data && data.id_token) {
+                        const email = JSON.parse(atob(data.id_token.split('.')[1])).email;
+
+                        if (email) {
+                            sendMessage("SAVE", {
+                                values: {
+                                    email
+                                }
+                            });
+                        }
+                    }
+                } catch {}
             }
             return response;
         };
@@ -473,7 +492,7 @@
                 window.localStorage.setItem("__S_read_later", JSON.stringify([...map]));
                 sendMessage("READ_LATER_CHANGED");
             } else {
-                showToast("Not found");
+                __S_SHARED.showToast("Not found");
             }
         }
     };
@@ -517,7 +536,7 @@
                                 image = `data:image/png;base64,${result.blob}`;
                             }
                         } catch (e) {
-                            showToast(e.message);
+                            __S_SHARED.showToast(e.message);
                         }
                     }
                     try {
@@ -758,7 +777,7 @@
                                 icon: __S_SHARED.icons.downloadImage,
                                 text: `View avatar (${bot.avatar_url.split("?")[0].split(".").pop().toLowerCase()})`
                             }, {
-                                action: a => { showToast(`${a.bot.name} (TODO)`); },
+                                action: a => { __S_SHARED.showToast(`${a.bot.name} (TODO)`); },
                                 bot,
                                 icon: __S_SHARED.icons.clock,
                                 text: "Mark as seen"
@@ -847,7 +866,7 @@
         document.body.appendChild(host);
 
         const shadow = host.attachShadow({ mode: "open" }),
-            theme = getTheme();
+            theme = __S_SHARED.getTheme();
 
         shadow.innerHTML = `
             <style>
@@ -1232,7 +1251,7 @@
             allMemories, _options.memoriesMinScore);
 
         if (_options.showSentCommands) {
-            showToast(`${_state.messages.length.toLocaleString()} messages,
+            __S_SHARED.showToast(`${_state.messages.length.toLocaleString()} messages,
                 ${automaticMemories.length.toLocaleString()} highlights`);
         }
 
@@ -1281,7 +1300,7 @@
             };
 
             setMemories(chatId, state);
-            showToast("Saved");
+            __S_SHARED.showToast("Saved");
             popup.closePopup();
             initMemories();
         });
@@ -1315,7 +1334,7 @@
                 character: character,
                 conversation: _state.conversation,
                 messages: _state.messages,
-                theme: getTheme()
+                theme: __S_SHARED.getTheme()
             }
         });
     };
@@ -1435,7 +1454,7 @@
 
         if (!isNaN(page) && !isNaN(pages)) {
             if (_options.showSentCommands) {
-                showToast(`Page ${page.toLocaleString()} of ${pages.toLocaleString()}`);
+                __S_SHARED.showToast(`Page ${page.toLocaleString()} of ${pages.toLocaleString()}`);
             }
 
             const done = new Set();
@@ -1474,11 +1493,6 @@
                 return [...(new Map(entries).values())];
             }
     };
-
-    const getTheme = () => document.documentElement.classList.contains("light") ? "light" :
-        document.documentElement.classList.contains("dark") ? "dark" :
-        matchMedia("(prefers-color-scheme: dark)").matches ? "dark" :
-        "light";
 
     const handleMultiSearchResponseText = (responseText, isResponseText) => {
         const r = JSON.parse(responseText),
@@ -1557,7 +1571,7 @@
             }
         });
         if (!noToast) {
-            showToast(`${count.toLocaleString()} chats highlighted`);
+            __S_SHARED.showToast(`${count.toLocaleString()} chats highlighted`);
         }
     };
 
@@ -1573,7 +1587,7 @@
             });
 
         if (!noToast) {
-            showToast(`${count.toLocaleString()} characters highlighted`);
+            __S_SHARED.showToast(`${count.toLocaleString()} characters highlighted`);
         }
     };
 
@@ -1614,7 +1628,7 @@
             });
 
         if (count) {
-            /* showToast(`${count.toLocaleString()} buttons added`); */
+            /* __S_SHARED.showToast(`${count.toLocaleString()} buttons added`); */
         }
 
         const found = new Set();
@@ -1664,7 +1678,7 @@
                 if (deleted.length > 0) {
                     message += `, ${deleted.length.toLocaleString()} deleted`;
                 }
-                showToast(message);
+                __S_SHARED.showToast(message);
             }
         }
 
@@ -1695,7 +1709,7 @@
                     if (done) {
                         scrollUp(container);
                     }
-                    showToast(`${_state.messages.length.toLocaleString()} messages` + (done ? " loaded" : ""));
+                    __S_SHARED.showToast(`${_state.messages.length.toLocaleString()} messages` + (done ? " loaded" : ""));
                 }
             }
         }
@@ -1705,7 +1719,7 @@
 
     const pngCreated = message => {
         if (message.error) {
-            showToast(message.error);
+            __S_SHARED.showToast(message.error);
         } else {
             const binary = atob(message.blob);
 
@@ -1750,7 +1764,7 @@
                     "left-2"
                 ], __S_SHARED.icons.question,
                     undefined,
-                    b => showToast(b.dataset.message));
+                    b => __S_SHARED.showToast(b.dataset.message));
 
                 p.appendChild(button);
             }
@@ -1942,7 +1956,7 @@
                         action.action.call(action, action);
                     } catch (e) {
                         console.err(e.message);
-                        showToast(e.message);
+                        __S_SHARED.showToast(e.message);
                     }
                 }
                 popup.closePopup();
@@ -1957,62 +1971,7 @@
         n.textContent = new Date(m.chat.last_message.createdAt).toLocaleString();
     });
 
-    const showOptions = () => sendMessage("SHOW_OPTIONS", {
-        theme: getTheme()
-    });
-
-    const showToast = (message, duration) => {
-        duration = duration || 4e3;
-
-        const element = document.createElement("div");
-
-        const dismiss = () => {
-            element.classList.remove("visible");
-            window.setTimeout(() => element.remove(), duration);
-        };
-
-        let timeout;
-
-        element.className = "__S-toast";
-        element.innerHTML = message;
-
-        if (!_toast.host || !_toast.host.isConnected) {
-            _toast.host = document.createElement("div");
-            _toast.root = _toast.host.attachShadow({ mode: "closed" });
-
-            const style = document.createElement("style");
-
-            style.innerHTML = __S_SHARED.styles.toast;
-            _toast.root.appendChild(style);
-
-            document.body.appendChild(_toast.host);
-        }
-
-        const themeElement = document.createElement("div");
-
-        themeElement.classList.add(getTheme());
-        themeElement.appendChild(element);
-        _toast.root.appendChild(themeElement);
-
-        element.addEventListener("click", () => {
-            window.clearTimeout(timeout);
-            dismiss();
-        });
-        element.addEventListener("transitionend", () => {
-            if (!element.classList.contains("visible")) {
-                element.remove();
-            }
-        });
-
-        requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-                element.classList.add("visible");
-            });
-        });
-        timeout = window.setTimeout(() => {
-            dismiss();
-        }, duration || 4e3);
-    };
+    const showOptions = () => sendMessage("SHOW_OPTIONS");
 
     const sortChats = message => {
         const sort = message.sort;
@@ -2065,7 +2024,7 @@
 
                 row.parentElement.appendChild(row);
             }
-            showToast(`${chats.length.toLocaleString()} chats sorted`);
+            __S_SHARED.showToast(`${chats.length.toLocaleString()} chats sorted`);
         }
     };
 
@@ -2251,7 +2210,7 @@
                                             buttonContainer.insertBefore(toolbar, buttonContainer.lastElementChild);
                                         }
                                     } else {
-                                        showToast("not found");
+                                        __S_SHARED.showToast("not found");
                                     }
                                 } else if (isBotPage) {
                                     const botId = window.location.href.split("/").pop(),
@@ -2319,7 +2278,7 @@
                                                                     { type: "application/json;charset=utf-8" }), `${name}.json`);
                                                             }
                                                         } else {
-                                                            showToast("Not found");
+                                                            __S_SHARED.showToast("Not found");
                                                         }
                                                     });
                                             };
@@ -2522,7 +2481,7 @@
                     sortChats(message);
                     break;
                 default:
-                    showToast(JSON.stringify(message));
+                    __S_SHARED.showToast(JSON.stringify(message));
                     break;
             }
         }
@@ -2583,7 +2542,7 @@
                     }
                 } catch (error) {
                     console.error(error);
-                    showToast(error.message);
+                    __S_SHARED.showToast(error.message);
                 }
             }
         }, { passive: true });

@@ -1,0 +1,44 @@
+﻿:root {
+    color-scheme: light dark;
+    --background: Canvas;
+    --half: color-mix(in srgb, CanvasText 50%, transparent);
+    --off-from-background-1: color-mix(in srgb, var(--background), black 10%);
+    --off-from-background-2: color-mix(in srgb, var(--background), black 20%);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --off-from-background-1: color-mix(in srgb, var(--background), white 10%);
+        --off-from-background-2: color-mix(in srgb, var(--background), white 20%);
+    }
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 1rem;
+}
+
+button, input, textarea {
+    font-family: inherit;
+}
+
+button, input {
+    border: 1px solid var(--half);
+    border-radius: 0.25rem;
+}
+
+input {
+    padding: 0.125rem;
+}
+
+button {
+    cursor: pointer;
+    padding: 0.25rem 0.5rem;
+}
+
+input[readonly] {
+    background-color: var(--half);
+}

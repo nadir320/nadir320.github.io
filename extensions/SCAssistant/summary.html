@@ -8,9 +8,9 @@
         <link rel="stylesheet" type="text/css" href="buttons.css">
         <script type="text/javascript" src="shared.js"></script>
         <script type="text/javascript" src="summary.js"></script>
+        <link rel="stylesheet" type="text/css" href="theme.css">
         <style type="text/css">
             body {
-                background-color: whitesmoke;
                 margin: 0;
                 padding: 1rem;
                 min-width: fit-content;
@@ -30,7 +30,7 @@
 
             table th {
                 border: 2px solid silver;
-                background: #e5e5e5;
+                background-color: var(--off-from-background-2);
                 white-space: nowrap;
             }
 
@@ -39,7 +39,7 @@
             }
 
             tbody tr:nth-child(even) {
-                background: #e5e5e5;
+                background-color: var(--off-from-background-1);
             }
 
             td:nth-child(1) {
@@ -89,19 +89,19 @@
             }
 
             td.truthy, td.META {
-                background-color: rgba(64, 240, 64, 0.15);
+                background-color: color-mix(in srgb, limeGreen, transparent 85%);
                 font-weight: bold;
             }
 
             td.mismatch {
-                background-color: rgba(240, 64, 64, 0.35);
+                background-color: color-mix(in srgb, gold, transparent 75%);
                 color: red;
                 font-weight: bold;
                 font-size: 150%;
             }
 
             td.private, td.highlight {
-                background-color: rgba(240, 240, 64, 0.25);
+                background-color: color-mix(in srgb, tomato, transparent 65%);
                 font-weight: bold;
             }
         </style>

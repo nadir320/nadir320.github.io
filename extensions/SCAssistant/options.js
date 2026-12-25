@@ -1,13 +1,6 @@
 ﻿"use strict";
 
 (async () => {
-    let { options_theme: theme } = await chrome.storage.session.get("options_theme");
-
-    if (!theme) {
-        theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    }
-    document.documentElement.classList.add(theme);
-
     const options = await chrome.storage.local.get();
 
     const newTabButtons = document.getElementById("newTabButtons"),
@@ -78,6 +71,114 @@
             useOffscreenImageDecoder: useOffscreenImageDecoder.checked
         });
     };
+
+    (async () => {
+        const currentCloudSyncUsername = document.getElementById("currentCloudSyncUsername"),
+            cloudSyncUsername = document.getElementById("cloudSyncUsername"),
+            cloudSyncPassword = document.getElementById("cloudSyncPassword");
+
+        cloudSyncUsername.value = options.cloudSyncEmail || options.email || "";
+        cloudSyncPassword.value = options.cloudSyncPassword || "";
+
+        const Defaults = await import ("./defaults.js");
+
+        const Firebase = {
+            App: await import("./firebase/firebase-app.js"),
+            Auth: await import("./firebase/firebase-auth.js"),
+            Database: await import("./firebase/firebase-database.js")
+        };
+
+        const app = Firebase.App.initializeApp({
+            apiKey: Defaults.CLOUD_SYNC.API_KEY,
+            appId: Defaults.CLOUD_SYNC.APP_ID,
+            authDomain: `${Defaults.CLOUD_SYNC.PROJECT_ID}.firebaseapp.com`,
+            databaseURL: Defaults.CLOUD_SYNC.DATABASE,
+            projectId: Defaults.CLOUD_SYNC.PROJECT_ID
+
+            /* _messagingSenderId: Defaults.CLOUD_SYNC.MESSAGING_SENDER_ID */
+            /* _storageBucket: `${Defaults.CLOUD_SYNC.PROJECT_ID}.firebasestorage.app` */
+        });
+
+        const auth = Firebase.Auth.getAuth(app),
+            database = Firebase.Database.getDatabase(app);
+
+        let unsubscribe;
+
+        const bindButton = (id, handler) => {
+            const button = typeof id === "string" ? document.getElementById(id) : id;
+
+            button.addEventListener("click", handler.bind(button));
+        };
+
+        const execute = async (action, name) => {
+            document.body.classList.add("loading");
+            try {
+                await action();
+            } catch (error) {
+                let message = error.message;
+
+                if (error.code) {
+                    message += ` (${error.code})`;
+                }
+                __S_SHARED.showToast(`${name} failed: ${message}`);
+            } finally {
+                document.body.classList.remove("loading");
+            }
+        };
+
+        const refreshCurrentUser = () => {
+            const user = auth.currentUser;
+
+            currentCloudSyncUsername.value = user ? `${user.email} (${user.uid})` : "<No user>";
+        };
+
+        Firebase.Auth.onAuthStateChanged(auth, async user => {
+            refreshCurrentUser();
+
+            user = user || auth.currentUser;
+
+            if (user) {
+                unsubscribe = Firebase.Database.onValue(Firebase.Database.ref(database, `users/${user.uid}`), snapshot => {
+                    console.log(Date.now());
+                    console.log(snapshot.val());
+                });
+
+                await execute(async () => {
+                    const userRef = Firebase.Database.ref(database, `users/${auth.currentUser.uid}`);
+
+                    await Firebase.Database.runTransaction(userRef, currentData => {
+                        if (currentData === null) {
+                            return {
+                                created: Date.now()
+                            };
+                        }
+                    });
+                }, "Initialization");
+            } else if (unsubscribe) {
+                unsubscribe();
+            }
+        });
+
+        await auth.authStateReady();
+
+        bindButton("cloudSyncSignIn", async () => await execute(async () => {
+            const result = await Firebase.Auth.signInWithEmailAndPassword(auth, cloudSyncUsername.value, cloudSyncPassword.value);
+
+            __S_SHARED.showToast(`Login successful: ${result.user.uid}`);
+        }, "Login"));
+
+        bindButton("cloudSyncSignUp", async () => await execute(async () => {
+            const result = await Firebase.Auth.createUserWithEmailAndPassword(auth, cloudSyncUsername.value, cloudSyncPassword.value);
+
+            __S_SHARED.showToast(`User created: ${result.user.uid} (${result.user.email})`);
+        }, "Sign up"));
+
+        bindButton("cloudSyncSignOut", async () => await execute(async () => {
+            const result = await Firebase.Auth.signOut(auth);
+
+            __S_SHARED.showToast("Sign out successful");
+        }, "Sign out"));
+    })();
 
     const manifest = chrome.runtime.getManifest();
 

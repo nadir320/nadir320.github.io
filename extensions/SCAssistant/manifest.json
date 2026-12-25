@@ -49,13 +49,13 @@
         "open_in_tab": true
     },
     "permissions": [
-        "tabs",
-        "notifications",
-        "storage",
         "clipboardWrite",
-        "webNavigation",
+        "notifications",
+        "offscreen",
         "scripting",
-        "offscreen"
+        "storage",
+        "tabs",
+        "webNavigation"
     ],
-    "version": "1.0.29"
+    "version": "1.0.30"
 }

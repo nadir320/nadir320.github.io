@@ -12,6 +12,10 @@ globalThis.__S_SHARED = globalThis.__S_SHARED || {
 
         return `${dateFormatter.format(date)} ${timeFormatter.format(date)}`;
     },
+    getTheme: () => document.documentElement.classList.contains("light") ? "light" :
+        document.documentElement.classList.contains("dark") ? "dark" :
+        matchMedia("(prefers-color-scheme: dark)").matches ? "dark" :
+        "light",
     icons: {
         add: `
             <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -182,6 +186,64 @@ globalThis.__S_SHARED = globalThis.__S_SHARED || {
         const pathName = new window.URL(url || window.location.href).pathname;
 
         return pathName.endsWith("/favorite-bots");
+    },
+    showToast: (message, duration) => {
+        duration = duration || 4e3;
+
+        const element = document.createElement("div");
+
+        let _toast = window.__S_toast;
+
+        if (!_toast) {
+            _toast = window.__S_toast = {};
+        }
+
+        const dismiss = () => {
+            element.classList.remove("visible");
+            window.setTimeout(() => element.remove(), duration);
+        };
+
+        let timeout;
+
+        element.className = "__S-toast";
+        element.innerHTML = message;
+
+        if (!_toast.host || !_toast.host.isConnected) {
+            _toast.host = document.createElement("div");
+            _toast.root = _toast.host.attachShadow({ mode: "closed" });
+
+            const style = document.createElement("style");
+
+            style.innerHTML = __S_SHARED.styles.toast;
+            _toast.root.appendChild(style);
+
+            document.body.appendChild(_toast.host);
+        }
+
+        const themeElement = document.createElement("div");
+
+        themeElement.classList.add(__S_SHARED.getTheme());
+        themeElement.appendChild(element);
+        _toast.root.appendChild(themeElement);
+
+        element.addEventListener("click", () => {
+            window.clearTimeout(timeout);
+            dismiss();
+        });
+        element.addEventListener("transitionend", () => {
+            if (!element.classList.contains("visible")) {
+                element.remove();
+            }
+        });
+
+        window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => {
+                element.classList.add("visible");
+            });
+        });
+        timeout = window.setTimeout(() => {
+            dismiss();
+        }, duration || 4e3);
     },
     sorts: [
         {

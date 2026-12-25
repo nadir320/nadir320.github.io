@@ -98,9 +98,11 @@ chrome.runtime.onMessage.addListener(async (message, sender) => {
         case "READ_LATER_CHANGED":
             await broadcast(message);
             break;
+        case "SAVE":
+            await chrome.storage.local.set(message.values);
+            break;
         case "SHOW_OPTIONS":
-            await chrome.storage.session.set({ "options_theme": message.theme });
-            chrome.runtime.openOptionsPage();
+            await chrome.runtime.openOptionsPage();
             break;
     }
 });

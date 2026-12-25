@@ -209,3 +209,13 @@ export const MEMORIES_INTERVAL = 10;
 export const MEMORIES_MIN_SCORE = 3;
 
 export const AVATAR_BASE_URL = "https://cdn.nd-api.com/";
+
+const CloudSyncProjectId = "cloud-sync-e8b1f";
+
+export const CLOUD_SYNC = {
+    API_KEY: "AIzaSyCwiXtXQYJ1LqMkGHBjWWMKAD4-8TcvRvg",
+    APP_ID: "1:76324841615:web:7e9809b9265f37887e68fa",
+    DATABASE: `https://${CloudSyncProjectId}-default-rtdb.europe-west1.firebasedatabase.app/`,
+    MESSAGING_SENDER_ID: "76324841615",
+    PROJECT_ID: CloudSyncProjectId
+};
