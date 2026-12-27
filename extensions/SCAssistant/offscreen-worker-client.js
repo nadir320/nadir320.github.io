@@ -5,6 +5,8 @@
     #ready = null;
     #requests = new Map();
     #requestId = 0;
+    
+    onMessage;
 
     constructor(documentUrl, portName = "__S_OFFSCREEN") {
         this.#documentUrl = documentUrl;
@@ -48,19 +50,19 @@
 
         this.#port = port;
 
-        port.onMessage.addListener(message => {
+        port.onMessage.addListener(async message => {
             const request = this.#requests.get(message.id);
 
-            if (!request) {
-                return;
-            }
+            if (request) {
+                this.#requests.delete(message.id);
 
-            this.#requests.delete(message.id);
-
-            if (message.error) {
-                request.reject(new Error(message.error));
-            } else {
-                request.resolve(message.result);
+                if (message.error) {
+                    request.reject(new Error(message.error));
+                } else {
+                    request.resolve(message.result);
+                }
+            } else if (typeof this.onMessage === "function") {
+                await this.onMessage(message);
             }
         });
 

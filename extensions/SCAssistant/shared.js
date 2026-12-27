@@ -217,7 +217,7 @@ globalThis.__S_SHARED = globalThis.__S_SHARED || {
             style.innerHTML = __S_SHARED.styles.toast;
             _toast.root.appendChild(style);
 
-            document.body.appendChild(_toast.host);
+            (document.body || document.documentElement).appendChild(_toast.host);
         }
 
         const themeElement = document.createElement("div");

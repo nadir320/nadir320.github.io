@@ -3,7 +3,7 @@
 /*
     ~ readLater to cloud
     - more about characters
-    - manage stored chats (__S_chats)
+    - manage stored chats
     - stored chats to cloud
 */
 
@@ -16,9 +16,11 @@
     const CMD_START = "/cmd",
         CMD_END = "--/",
         OOC_START = "OOC: Continuity reminder",
-        OOC_END = "Please keep these established details consistent";
+        OOC_END = "Please keep these established details consistent",
+        TEMP_CHATID_PREFIX = "-";
 
     const __escapeRegex = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+        __isTemporaryChatId = id => id && id.startsWith(TEMP_CHATID_PREFIX),
         __normalize = s => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(),
         __filterToRegex = s => __normalize(s)
             .split(/(\s+)/u)
@@ -32,6 +34,170 @@
 
     const _options = {},
         _state = {},
+        _storage = (() => {
+            let currentUser;
+
+            const keys = {
+                chats: "__S_chats",
+                readLater: "__S_read_later"
+            }, getMap = key => {
+                const data = window.localStorage.getItem(key);
+
+                return new Map(data && data.length && JSON.parse(data) || []);
+            }, op = (key, id, value) => {
+                if (currentUser) {
+                    sendMessage("WRITE", {
+                        category: "CLOUD",
+                        data: {
+                            key,
+                            id,
+                            value
+                        }
+                    });
+                    if (_options.showSentCommands) {
+                        __S_SHARED.showToast("Cloud Sync");
+                    }
+                } else {
+                    const k = `${key}_pending`,
+                        pendingOperations = getMap(k);
+
+                    pendingOperations.set(id, value);
+                    setMap(k, pendingOperations);
+                }
+            }, setMap = (key, map) => {
+                if (map && map.size) {
+                    window.localStorage.setItem(key, JSON.stringify([...map]));
+                } else {
+                    window.localStorage.removeItem(key);
+                }
+            };
+
+            const temporaryChats = new Map();
+
+            return {
+                chats: {
+                    get: chatId => {
+                        const chats = getMap(keys.chats);
+
+                        return chats.get(chatId);
+                    },
+                    set: async (chatId, chat) => {
+                        const chats = getMap(keys.chats);
+
+                        if (chat) {
+                            if (__isTemporaryChatId(chatId)) {
+                                temporaryChats.set(chatId, chat);
+                            } else {
+                                chats.set(chatId, chat);
+                                op(keys.chats, chatId, chat);
+                                setMap(keys.chats, chats);
+                            }
+                        } else if (chats.has(chatId)) {
+                            chats.delete(chatId);
+                            op(keys.chats, chatId);
+                            setMap(keys.chats, chats);
+                        } else if (temporaryChats.has(chatId)) {
+                            temporaryChats.delete(chatId);
+                        }
+                    },
+                    update: async (oldId, newId) => {
+                        const chats = getMap(keys.chats),
+                            previousValue = temporaryChats.get(oldId);
+
+                        if (previousValue) {
+                            chats.set(newId, previousValue);
+                            temporaryChats.delete(oldId);
+                            op(keys.chats, newId, previousValue);
+                            setMap(keys.chats, chats);
+                        }
+                    }
+                },
+                readLater: {
+                    add: async (botId, character) => {
+                        const map = await getMap(keys.readLater);
+
+                        if (!map.has(botId)) {
+                            const bot = _state.searchResults[botId];
+
+                            if (bot) {
+                                map.set(botId, bot);
+                                op(keys.readLater, botId, bot);
+                                setMap(keys.readLater, map);
+                                sendMessage("READ_LATER_CHANGED");
+                            } else {
+                                __S_SHARED.showToast("Not found");
+                            }
+                        } else {
+                            __S_SHARED.showToast("Already present");
+                        }
+                    },
+                    get entries() { return [...getMap(keys.readLater).values()]; },
+                    has: async botId => (await getMap(keys.readLater)).has(botId),
+                    remove: async botId => {
+                        const map = await getMap(keys.readLater);
+
+                        if (map.has(botId)) {
+                            map.delete(botId);
+                            op(keys.readLater, botId);
+                            setMap(keys.readLater, map);
+                            sendMessage("READ_LATER_CHANGED");
+                        } else {
+                            __S_SHARED.showToast("Not found");
+                        }
+                    },
+                    toggle: async function(botId, character) {
+                        if (await this.has(botId)) {
+                            await this.remove(botId);
+                        } else {
+                            await this.add(botId, character);
+                        }
+                    }
+                },
+                sync: data => {
+                    if (data) {
+                        const changes = [];
+
+                        for (const k in keys) {
+                            const key = keys[k],
+                                newData = data[key] || {},
+                                map = getMap(key);
+
+                            let mapChanged = false;
+
+                            for (const id in newData) {
+                                if (!map.has(id)) {
+                                    map.set(id, newData[id]);
+                                    mapChanged = true;
+                                }
+                            }
+                            map.entries().filter(entry => !newData[entry[0]]).forEach(entry => {
+                                map.delete(entry[0]);
+                                mapChanged = true;
+                            });
+
+                            const pendingKey = `${key}_pending`,
+                                pendingOperations = getMap(pendingKey);
+
+                            pendingOperations.entries().forEach(entry => changes.push({
+                                key,
+                                id: entry[0],
+                                value: entry[1]
+                            }));
+                            setMap(pendingKey);
+
+                            if (mapChanged) {
+                                setMap(key, map);
+                            }
+                        }
+                        changes.forEach(c => sendMessage("WRITE", {
+                            category: "CLOUD",
+                            data: c
+                        }));
+                    }
+                },
+                userChanged: user => currentUser = user
+            };
+        })(),
         _taskRunner = (() => {
             const _map = new Map();
 
@@ -119,6 +285,7 @@
         })(window);
 
     const initState = () => Object.assign(_state, {
+        chats: {},
         conversation: {},
         conversations: [],
         enableMemories: false,
@@ -222,30 +389,34 @@
         XMLHttpRequest.prototype.send = function(body) {
             this.__body = body;
 
-            this.addEventListener("load", function() {
+            this.addEventListener("load", async function() {
                 if (this.status === 200) {
                     /* console.log(this.__method, this.__url, this.status, this.response); */
                     if (this.__url.includes("/conversations")) {
-                        if (this.__method === "DELETE") {
-                            const ids = JSON.parse(this.__body).ids;
+                        if (this.__url.endsWith("/conversations")) {
+                            if (this.__method === "DELETE") {
+                                const ids = JSON.parse(this.__body).ids;
 
-                            ids.forEach(id => _state.messages.splice(_state.messages.findIndex(m => m.id === id), 1));
+                                ids.forEach(id => _state.messages.splice(_state.messages.findIndex(m => m.id === id), 1));
+                            } else {
+                                const conversations = JSON.parse(this.responseText);
+
+                                conversations.forEach(c => {
+                                    if (c && !c.character) {
+                                        c.character = _state.searchResults[c.character_id];
+                                    }
+                                });
+                                _state.conversations.push(...conversations);
+                            }
                         } else {
-                            const conversations = JSON.parse(this.responseText);
-
-                            conversations.forEach(c => {
-                                if (c && !c.character) {
-                                    c.character = _state.searchResults[c.character_id];
-                                }
-                            });
-                            _state.conversations.push(...conversations);
+                            _state.chats = JSON.parse(this.responseText);
                         }
                     } else if (this.__url.includes("/messages")) {
                         const conversationOrMessage = JSON.parse(this.responseText);
 
                         if (conversationOrMessage.messages) {
-                            if (_state.conversation && _state.conversation.conversation_id && _state.conversation.conversation_id[0] === "-") {
-                                updateChats(_state.conversation.conversation_id, conversationOrMessage.conversation_id);
+                            if (_state.conversation && __isTemporaryChatId(_state.conversation.conversation_id)) {
+                                await _storage.chats.update(_state.conversation.conversation_id, conversationOrMessage.conversation_id);
                             }
                             Object.assign(_state.conversation, conversationOrMessage);
                             delete _state.conversation.messages;
@@ -427,7 +598,7 @@
                         const hasFilter = getFilterInputs().filter(input => input.value).length;
 
                         if (!hasFilter) {
-                            const entries = getReadLaterEntries();
+                            const entries = _storage.readLater.entries;
 
                             if (entries && entries.length) {
                                 entries.reverse();
@@ -479,23 +650,6 @@
             return response;
         };
     })();
-
-    const addToReadLater = botId => {
-        const data = window.localStorage.getItem("__S_read_later"),
-            map = new Map(data && data.length && JSON.parse(data) || []);
-
-        if (!map.has(botId)) {
-            const bot = _state.searchResults[botId];
-
-            if (bot) {
-                map.set(botId, bot);
-                window.localStorage.setItem("__S_read_later", JSON.stringify([...map]));
-                sendMessage("READ_LATER_CHANGED");
-            } else {
-                __S_SHARED.showToast("Not found");
-            }
-        }
-    };
 
     const applyChatBackground = async () => {
         if (__S_SHARED.isChatPage()) {
@@ -858,7 +1012,7 @@
         return outer;
     };
 
-    const createChatId = () => "-" + crypto.randomUUID();
+    const createChatId = () => `${TEMP_CHATID_PREFIX}${crypto.randomUUID()}`;
 
     const createPopup = (style, content, opacity = 0.5) => {
         const host = document.createElement("div");
@@ -1271,12 +1425,12 @@
         popup.getElementById("close").addEventListener("click", () => {
             popup.closePopup();
         });
-        popup.getElementById("reset").addEventListener("click", () => {
-            setMemories(chatId);
-            popup.closePopup();
+        popup.getElementById("reset").addEventListener("click", async () => {
+            await _storage.chats.set(chatId);
             initMemories();
+            popup.closePopup();
         });
-        popup.getElementById("saveAndClose").addEventListener("click", () => {
+        popup.getElementById("saveAndClose").addEventListener("click", async () => {
             const memories = [];
 
             list.querySelectorAll("li").forEach(e => {
@@ -1294,15 +1448,16 @@
                 }
             });
 
-            const state = {
-                enableMemories: popup.getElementById("active2").checked,
-                memories
-            };
-
-            setMemories(chatId, state);
+            await _storage.chats.set(chatId, {
+                character: _state.searchResults[Object.keys(_state.searchResults)[0]],
+                memories: {
+                    enableMemories: popup.getElementById("active2").checked,
+                    memories
+                }
+            });
             __S_SHARED.showToast("Saved");
-            popup.closePopup();
             initMemories();
+            popup.closePopup();
         });
     };
 
@@ -1485,15 +1640,6 @@
         return actions.sort((a, b) => a.page > b.page ? 1 : a.page < b.page ? -1 : 0);
     };
 
-    const getReadLaterEntries = () => {
-        const storageData = window.localStorage.getItem("__S_read_later"),
-            entries = storageData && storageData.length && JSON.parse(storageData);
-
-            if (entries) {
-                return [...(new Map(entries).values())];
-            }
-    };
-
     const handleMultiSearchResponseText = (responseText, isResponseText) => {
         const r = JSON.parse(responseText),
             result = r.results[0];
@@ -1502,7 +1648,7 @@
         _state.searchResults.out_of = result.out_of;
         _state.searchResults.page = result.page;
 
-        const entries = getReadLaterEntries();
+        const entries = _storage.readLater.entries;
 
         if (entries && entries.length) {
             entries.reverse();
@@ -1557,7 +1703,7 @@
         return responseText;
     };
 
-    const highlightPrivateChats = noToast => {
+    const highlightPrivateChats = noMessage => {
         let count = 0;
 
         getChatMap().forEach(m => {
@@ -1570,12 +1716,12 @@
                 m.node.closest("div").classList.add("__S-error");
             }
         });
-        if (!noToast) {
+        if (!noMessage) {
             __S_SHARED.showToast(`${count.toLocaleString()} chats highlighted`);
         }
     };
 
-    const highlightVisibleDescriptions = noToast => {
+    const highlightVisibleDescriptions = noMessage => {
         let count = 0;
 
         [...document.querySelectorAll(".bg-purple-9\\/\\[\\.47\\].w-7.h-7")]
@@ -1586,14 +1732,14 @@
                 count++;
             });
 
-        if (!noToast) {
+        if (!noMessage) {
             __S_SHARED.showToast(`${count.toLocaleString()} characters highlighted`);
         }
     };
 
     const initMemories = () => {
         const chatId = getChatId(),
-            memories = ((JSON.parse(window.localStorage.getItem("__S_chats")) || {})[chatId] || {}).memories;
+            memories = (_storage.chats.get(chatId) || {}).memories;
 
         _state.enableMemories = _options?.enableMemories && memories?.enableMemories;
         _state.memories = memories?.memories ||
@@ -1779,7 +1925,7 @@
     });
 
     const refreshReadLater = () => {
-        const entries = getReadLaterEntries(),
+        const entries = _storage.readLater.entries,
             keys = entries && entries.map(e => e.character_id);
 
         [...document.querySelectorAll(".__S-read-later-button")].forEach(e => {
@@ -1787,25 +1933,6 @@
                 "add" :
                 "remove"]("__S-read-later-current");
         });
-    };
-
-    const removeFromReadLater = botId => {
-        const data = window.localStorage.getItem("__S_read_later"),
-            entries = data && data.length && JSON.parse(data);
-
-        if (entries) {
-            const map = new Map(entries);
-
-            if (map.has(botId)) {
-                map.delete(botId);
-                if (map.size) {
-                    window.localStorage.setItem("__S_read_later", JSON.stringify([...map]));
-                } else {
-                    window.localStorage.removeItem("__S_read_later");
-                }
-                sendMessage("READ_LATER_CHANGED");
-            }
-        }
     };
 
     const reorderGrid = () => {
@@ -1894,25 +2021,6 @@
                 bubbles: true
             }));
         });
-    };
-
-    const setMemories = (chatId, memories) => {
-        const chats = JSON.parse(window.localStorage.getItem("__S_chats")) || {};
-
-        if (memories) {
-            if (!chats[chatId]) {
-                chats[chatId] = {};
-            }
-            chats[chatId].character = _state.searchResults[Object.keys(_state.searchResults)[0]];
-            chats[chatId].memories = memories;
-        } else if (chats[chatId]) {
-            delete chats[chatId].memories;
-        }
-        if (Object.keys(chats).length) {
-            window.localStorage.setItem("__S_chats", JSON.stringify(chats));
-        } else {
-            window.localStorage.removeItem("__S_chats");
-        }
     };
 
     const showActions = (button, actions) => {
@@ -2028,26 +2136,10 @@
         }
     };
 
-    const toggleReadLater = e => {
+    const toggleReadLater = async e => {
         const botId = e.dataset["botId"];
 
-        if (e.classList.contains("__S-read-later-current")) {
-            removeFromReadLater(botId);
-        } else {
-            addToReadLater(botId);
-        }
-    };
-
-    const updateChats = (oldId, newId) => {
-        const chats = JSON.parse(window.localStorage.getItem("__S_chats")) || {};
-
-        const previousValue = chats[oldId];
-
-        if (previousValue) {
-            delete chats[oldId];
-            chats[newId] = previousValue;
-            window.localStorage.setItem("__S_chats", JSON.stringify(chats));
-        }
+        await _storage.readLater.toggle(botId);
     };
 
     window.addEventListener("DOMContentLoaded", () => {
@@ -2060,7 +2152,7 @@
 
             let currentRoute = getRoute();
 
-            const routeChanged = () => {
+            const routeChanged = async () => {
                 const newRoute = getRoute();
 
                 if (newRoute !== currentRoute) {
@@ -2437,51 +2529,69 @@
         const message = event.data.message;
 
         if (!_taskRunner.isTask(message)) {
-            switch (message.type) {
-                case "COPY_CHAT_TITLES":
-                    copyChatTitles();
-                    break;
-                case "CREATE_PNG":
-                    pngCreated(message);
-                    break;
-                case "EXPORT_CHAT":
-                    exportChat();
-                    break;
-                case "GET_CHAT_DETAILS":
-                    getChatsDetails();
-                    break;
-                case "HIGHLIGHT_PRIVATE_CHATS":
-                    highlightPrivateChats();
-                    break;
-                case "HIGHLIGHT_VISIBLE_DESCRIPTIONS":
-                    highlightVisibleDescriptions();
-                    break;
-                case "LOAD_ALL_CHATS":
-                    loadAllChats();
-                    break;
-                case "LOAD_ALL_MESSAGES":
-                    loadAllMessages();
-                    break;
-                case "OPTIONS_CHANGED":
-                    applyOptions(message.options);
-                    break;
-                case "READ_LATER_CHANGED":
-                    refreshReadLater();
-                    break;
-                case "SET_FILTER":
-                    setFilterText(message);
-                    break;
-                case "SHOW_DETAILED_DATES":
-                    showDetailedDates();
-                    break;
-                case "SHOW_OPTIONS":
-                    showOptions();
-                    break;
-                case "SORT_CHATS":
-                    sortChats(message);
+            switch (message.category) {
+                case "CLOUD":
+                    switch (message.type) {
+                        case "DATA":
+                            _storage.sync(message.data);
+                            refreshReadLater();
+                            initMemories();
+                            break;
+                        case "USER_CHANGED":
+                            _storage.userChanged(message.user);
+                            refreshReadLater();
+                            initMemories();
+                            break;
+                    }
                     break;
                 default:
-                    __S_SHARED.showToast(JSON.stringify(message));
+                    switch (message.type) {
+                        case "COPY_CHAT_TITLES":
+                            copyChatTitles();
+                            break;
+                        case "CREATE_PNG":
+                            pngCreated(message);
+                            break;
+                        case "EXPORT_CHAT":
+                            exportChat();
+                            break;
+                        case "GET_CHAT_DETAILS":
+                            getChatsDetails();
+                            break;
+                        case "HIGHLIGHT_PRIVATE_CHATS":
+                            highlightPrivateChats();
+                            break;
+                        case "HIGHLIGHT_VISIBLE_DESCRIPTIONS":
+                            highlightVisibleDescriptions();
+                            break;
+                        case "LOAD_ALL_CHATS":
+                            loadAllChats();
+                            break;
+                        case "LOAD_ALL_MESSAGES":
+                            loadAllMessages();
+                            break;
+                        case "OPTIONS_CHANGED":
+                            applyOptions(message.options);
+                            break;
+                        case "READ_LATER_CHANGED":
+                            refreshReadLater();
+                            break;
+                        case "SET_FILTER":
+                            setFilterText(message);
+                            break;
+                        case "SHOW_DETAILED_DATES":
+                            showDetailedDates();
+                            break;
+                        case "SHOW_OPTIONS":
+                            showOptions();
+                            break;
+                        case "SORT_CHATS":
+                            sortChats(message);
+                            break;
+                        default:
+                            __S_SHARED.showToast(JSON.stringify(message));
+                            break;
+                    }
                     break;
             }
         }
@@ -2551,5 +2661,6 @@
         document.addEventListener("touchcancel", () => tracking = false, { passive: true });
     })();
 
+    sendMessage("READ_STATUS", { category: "CLOUD" });
     sendMessage("GET_OPTIONS");
 })();

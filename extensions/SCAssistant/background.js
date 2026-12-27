@@ -79,31 +79,37 @@ chrome.runtime.onMessage.addListener(async (message, sender) => {
         });
     };
 
-    switch (message.type) {
-        case "CHAT_DETAILS":
-            await openExtensionPage("chat-details", "summary");
+    switch (message.category) {
+        case "CLOUD":
+            await _offscreenWorkerClient.send(message);
             break;
-        case "CREATE_PNG":
-            await createCharacterPNG(sender, message);
-            break;
-        case "MAKE_STATIC":
-            await makeStaticPNG(sender, message);
-            break;
-        case "EXPORT_CHAT":
-            await openExtensionPage("chat", "chat");
-            break;
-        case "GET_OPTIONS":
-            await sendOptionsChanged(sender.tab.id);
-            break;
-        case "READ_LATER_CHANGED":
-            await broadcast(message);
-            break;
-        case "SAVE":
-            await chrome.storage.local.set(message.values);
-            break;
-        case "SHOW_OPTIONS":
-            await chrome.runtime.openOptionsPage();
-            break;
+        default:
+            switch (message.type) {
+                case "CHAT_DETAILS":
+                    await openExtensionPage("chat-details", "summary");
+                    break;
+                case "CREATE_PNG":
+                    await createCharacterPNG(sender, message);
+                    break;
+                case "MAKE_STATIC":
+                    await makeStaticPNG(sender, message);
+                    break;
+                case "EXPORT_CHAT":
+                    await openExtensionPage("chat", "chat");
+                    break;
+                case "GET_OPTIONS":
+                    await sendOptionsChanged(sender.tab.id);
+                    break;
+                case "READ_LATER_CHANGED":
+                    await broadcast(message);
+                    break;
+                case "SAVE":
+                    await chrome.storage.local.set(message.values);
+                    break;
+                case "SHOW_OPTIONS":
+                    await chrome.runtime.openOptionsPage();
+                    break;
+            }
     }
 });
 
@@ -134,14 +140,16 @@ chrome.webNavigation.onHistoryStateUpdated.addListener(async ({ tabId, frameId, 
     if (!isSupportedUrl(url))
         return;
 
+    const scripts = chrome.runtime.getManifest().content_scripts;
+
     await chrome.scripting.executeScript({
         target: { tabId },
-        files: ["content.js"]
+        files: scripts.filter(s => s.world !== "MAIN").map(s => s.js).flat()
     });
 
     await chrome.scripting.executeScript({
         target: { tabId },
-        files: ["shared.js", "message-scanner.js", "page.js"],
+        files: scripts.filter(s => s.world === "MAIN").map(s => s.js).flat(),
         world: "MAIN"
     });
 });
@@ -228,6 +236,7 @@ const makeStaticPNG = async (sender, message) => {
             isAnimated = async blob => {
                 try {
                     const tracks = await _offscreenWorkerClient.send({
+                        category: "WORKER",
                         type: "TRACKS",
                         blob
                     });
@@ -273,3 +282,9 @@ const sendOptionsChanged = async (tabId) => {
 
 const updateAction = async (tabId, url) =>
     await chrome.action[(isSupportedUrl(url) || true) ? "enable" : "disable"](tabId);
+
+_offscreenWorkerClient.onMessage = broadcast;
+_offscreenWorkerClient.send({
+    category: "CLOUD",
+    type: "INIT"
+});
